@@ -17,7 +17,6 @@
 
     if (window.location.protocol === "file:") return;
 
-    // Bersihkan flag lama sisa uji coba sebelumnya bila belum ada pilihan manual sesi ini
     const params = new URLSearchParams(window.location.search);
     const viewParam = params.get("view");
 
@@ -40,15 +39,13 @@
     const isPortrait =
       window.matchMedia && window.matchMedia("(orientation: portrait)").matches;
 
-    // Layar lebar (desktop/tablet lanskap) -> jpoLITE.html; HP/layar sempit -> index.html
     const shouldBeDesktop = width >= DESKTOP_MIN_WIDTH && !isPortrait;
-
     const path = window.location.pathname.toLowerCase();
     const currentlyOnDesktop = path.endsWith("/jpolite.html") || path === "jpolite.html";
 
     if (shouldBeDesktop && !currentlyOnDesktop) {
       window.location.replace(DESKTOP_FILE);
-    } else if (! && currentlyOnDesktop) {
+    } else if (!shouldBeDesktop && currentlyOnDesktop) {
       window.location.replace(MOBILE_FILE);
     }
   })();
