@@ -3873,6 +3873,20 @@ function startGuidedWalkthrough(onComplete) {
     showStep(0);
 }
 /**
+ * Menyimpan pilihan mode tampilan (app atau lite) secara manual untuk sesi/perangkat ini.
+ */
+function setManualViewMode(mode, targetUrl) {
+    sessionStorage.setItem("gmit_manual_view_mode", mode);
+    if (mode === "lite") {
+        localStorage.setItem("gmit_lite_mode", "true");
+    } else {
+        localStorage.removeItem("gmit_lite_mode");
+    }
+    if (targetUrl) {
+        window.location.href = targetUrl;
+    }
+}
+/**
  * Mengecek apakah channel YouTube sedang siaran langsung secara otomatis
  */
 async function checkYouTubeLiveStatusAutomatically() {
