@@ -117,19 +117,17 @@
                     </div>
                     <div>
                         <h1 class="font-bold text-lg leading-tight uppercase tracking-wide">GMIT Pniel Oebobo</h1>
-                        <!-- ID ditambahkan di sini untuk Greeting Login -->
                         <p id="headerGreeting" class="text-[10px] text-slate-300">Sistem Informasi Digital (LITE)</p>
                     </div>
                 </div>
                 
                 <div class="hidden md:flex items-center space-x-1">
                     <button onclick="navigateTo('home')" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-church-700 transition">Beranda</button>
-                    <!-- ID ditambahkan di sini untuk manipulasi JS -->
                     <button id="navBtnRegister" onclick="navigateTo('register')" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-church-700 transition">Pendataan Jemaat</button>
-                    <button onclick="showAdminLogin()" class="ml-4 px-4 py-2 rounded-full text-sm font-bold bg-church-gold text-church-900 hover:bg-yellow-400 transition shadow-md flex items-center gap-2">
+                    <a href="sekretariat.html" class="ml-4 px-4 py-2 rounded-full text-sm font-bold bg-church-gold text-church-900 hover:bg-yellow-400 transition shadow-md flex items-center gap-2">
                         <i class="fa-solid fa-user-shield"></i> Panel Sekretariat
-                    </button>
-				</div>
+                    </a>
+                </div>
 
                 <div class="flex items-center md:hidden gap-2">
                     <button onclick="toggleMobileMenu()" class="text-slate-200 hover:text-white focus:outline-none p-2 rounded-md hover:bg-church-700">
@@ -140,12 +138,11 @@
         </div>
         
         <div id="mobileMenu" class="hidden md:hidden bg-church-800 border-t border-church-700 pb-4 pt-2 px-4 space-y-2 shadow-inner absolute w-full z-40">
-            	<button onclick="navigateTo('home'); toggleMobileMenu()" class="block w-full text-left px-4 py-3 rounded-lg text-base font-medium hover:bg-church-700 bg-church-900 text-white shadow-sm transition">Beranda</button>
-                <!-- ID ditambahkan di sini untuk manipulasi JS -->
-            	<button id="mobBtnRegister" onclick="navigateTo('register'); toggleMobileMenu()" class="block w-full text-left px-4 py-3 rounded-lg text-base font-medium hover:bg-church-700 bg-church-900 text-white shadow-sm transition">Pendataan Jemaat</button>
-            	<button onclick="showAdminLogin(); toggleMobileMenu()" class="block w-full text-center px-4 py-3 mt-4 rounded-lg text-base font-bold text-church-900 bg-church-gold hover:bg-yellow-400 shadow-md transition">
-                	<i class="fa-solid fa-user-shield mr-2"></i> Panel Majelis
-            	</button>
+            <button onclick="navigateTo('home'); toggleMobileMenu()" class="block w-full text-left px-4 py-3 rounded-lg text-base font-medium hover:bg-church-700 bg-church-900 text-white shadow-sm transition">Beranda</button>
+            <button id="mobBtnRegister" onclick="navigateTo('register'); toggleMobileMenu()" class="block w-full text-left px-4 py-3 rounded-lg text-base font-medium hover:bg-church-700 bg-church-900 text-white shadow-sm transition">Pendataan Jemaat</button>
+            <a href="sekretariat.html" onclick="toggleMobileMenu()" class="block w-full text-center px-4 py-3 mt-4 rounded-lg text-base font-bold text-church-900 bg-church-gold hover:bg-yellow-400 shadow-md transition">
+                <i class="fa-solid fa-user-shield mr-2"></i> Panel Sekretariat
+            </a>
         </div>
     </nav>
 
@@ -166,7 +163,7 @@
                     </svg>
                 </div>
                 <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center animate-slide-up">
-					<div class="flex flex-col items-center gap-2 mb-6">
+                    <div class="flex flex-col items-center gap-2 mb-6">
                         <span class="inline-block py-1 px-3 rounded-full bg-church-800 text-church-100 text-sm font-semibold border border-church-700">
                             Selamat Datang di Website Jemaat (Versi LITE)
                         </span>
@@ -181,7 +178,6 @@
                         Mewujudkan jemaat yang misioner, mandiri, dan menjadi berkat bagi sesama.
                     </p>
                     <div class="flex flex-col sm:flex-row justify-center gap-4">
-                        <!-- ID ditambahkan di sini untuk manipulasi JS -->
                         <button id="heroBtnRegister" onclick="navigateTo('register')" class="bg-church-gold hover:bg-yellow-400 text-church-900 font-bold py-3.5 px-8 rounded-full shadow-lg transition transform hover:-translate-y-1 flex items-center justify-center gap-2">
                             <i class="fa-solid fa-file-signature"></i> Pendataan Jemaat Baru
                         </button>
@@ -256,7 +252,7 @@
                             </div>
                         </div>
 
-	                    <!-- Daftar Pendeta -->
+                        <!-- Daftar Pendeta -->
                         <div class="animate-slide-up" style="animation-delay: 0.1s;">
                             <div class="bg-slate-50 rounded-2xl p-6 md:p-8 border border-slate-200 h-full">
                                 <h3 class="text-2xl font-bold font-serif text-church-900 mb-6 flex items-center gap-3">
@@ -338,7 +334,7 @@
                 </div>
             </div>
 
-            <!-- Galeri Section (Horizontal Scroll) -->
+			<!-- Galeri Section (Horizontal Scroll + Tombol Kiri/Kanan) -->
             <div id="gallery-section" class="py-16 bg-slate-900 text-white border-t border-slate-800 overflow-hidden">
                 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div class="text-center mb-10 animate-slide-up">
@@ -346,8 +342,21 @@
                         <p class="text-slate-400">Potret kebersamaan dan pelayanan jemaat.</p>
                     </div>
                     
-                    <div id="displayGalleryGrid" class="flex overflow-x-auto gap-4 pb-6 snap-x hide-scrollbar animate-slide-up" style="animation-delay: 0.1s;">
-                        <div class="w-full text-center py-6 text-slate-500"><div class="loader mx-auto"></div></div>
+                    <div class="relative animate-slide-up" style="animation-delay: 0.1s;">
+                        <!-- Tombol Geser Kiri -->
+                        <button type="button" id="galleryPrevBtn" onclick="slideGallery(-1)" aria-label="Geser galeri ke kiri" class="hidden items-center justify-center w-10 h-10 md:w-11 md:h-11 rounded-full bg-slate-800/95 hover:bg-church-600 text-white border border-slate-600 hover:border-church-400 shadow-lg backdrop-blur-sm transition duration-200 absolute left-2 md:left-3 top-1/2 -translate-y-1/2 z-20 cursor-pointer">
+                            <i class="fa-solid fa-chevron-left text-sm md:text-base"></i>
+                        </button>
+
+                        <!-- Daftar Foto Galeri -->
+                        <div id="displayGalleryGrid" onscroll="updateGalleryNavButtons()" class="flex overflow-x-auto gap-4 pb-6 px-1 snap-x scroll-smooth hide-scrollbar">
+                            <div class="w-full text-center py-6 text-slate-500"><div class="loader mx-auto"></div></div>
+                        </div>
+
+                        <!-- Tombol Geser Kanan -->
+                        <button type="button" id="galleryNextBtn" onclick="slideGallery(1)" aria-label="Geser galeri ke kanan" class="hidden items-center justify-center w-10 h-10 md:w-11 md:h-11 rounded-full bg-slate-800/95 hover:bg-church-600 text-white border border-slate-600 hover:border-church-400 shadow-lg backdrop-blur-sm transition duration-200 absolute right-2 md:right-3 top-1/2 -translate-y-1/2 z-20 cursor-pointer">
+                            <i class="fa-solid fa-chevron-right text-sm md:text-base"></i>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -444,158 +453,6 @@
                 </div>
             </div>
         </div>
-
-        <!-- Admin View -->
-        <div id="view-admin" class="page-view bg-slate-100 min-h-[calc(100vh-64px)] pb-12">
-            <div class="bg-white border-b border-slate-200 shadow-sm sticky top-16 z-40">
-                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div class="flex overflow-x-auto py-3 gap-2 hide-scrollbar items-center">
-                        <button onclick="switchAdminTab('downloads')" id="tabBtn-downloads" class="admin-tab-btn whitespace-nowrap px-4 py-2 rounded-lg text-sm font-bold bg-church-600 text-white shadow transition">
-                            <i class="fa-solid fa-download mr-1"></i> Kelola Unduhan
-                        </button>
-                        <button onclick="switchAdminTab('gallery')" id="tabBtn-gallery" class="admin-tab-btn whitespace-nowrap px-4 py-2 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100 transition">
-                            <i class="fa-solid fa-images mr-1"></i> Kelola Galeri
-                        </button>
-                        <button onclick="switchAdminTab('data')" id="tabBtn-data" class="admin-tab-btn whitespace-nowrap px-4 py-2 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100 transition">
-                            <i class="fa-solid fa-users mr-1"></i> Data Jemaat
-                        </button>
-                        <div class="flex-grow"></div>
-                        <button onclick="logoutAdmin()" class="whitespace-nowrap px-4 py-2 rounded-lg text-sm font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 transition">
-                            <i class="fa-solid fa-arrow-right-from-bracket"></i> Keluar
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-                
-                <!-- TAB 1: Kelola Unduhan -->
-                <div id="adminTab-downloads" class="admin-tab-content bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8 animate-fade-in space-y-8">
-                    <div class="border-b border-slate-100 pb-4">
-                        <h2 class="text-2xl font-bold text-slate-800">Pusat Kelola Berkas Unduhan</h2>
-                        <p class="text-sm text-slate-500 mt-1">Tambah, edit judul, atau ganti tautan unduhan dokumen gereja.</p>
-                    </div>
-
-                    <form id="downloadForm" onsubmit="handleDownloadSubmit(event)" class="bg-slate-50 p-6 rounded-xl border border-slate-200 space-y-4">
-                        <h3 class="font-bold text-church-900 text-sm"><i class="fa-solid fa-plus-circle mr-1"></i> Form Berkas Baru / Edit</h3>
-                        <input type="hidden" id="dlEditIndex" value="-1">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Judul Berkas</label>
-                                <input type="text" id="dlTitle" required placeholder="Contoh: Warta Jemaat" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:border-church-500">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Sub-judul / Keterangan</label>
-                                <input type="text" id="dlSubtitle" required placeholder="Contoh: Edisi Minggu Ini" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:border-church-500">
-                            </div>
-                            <div class="sm:col-span-2">
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Tautan URL Berkas (Google Drive / Link Unduh)</label>
-                                <input type="url" id="dlUrl" required placeholder="https://..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:border-church-500">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Ikon</label>
-                                <select id="dlIcon" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:border-church-500">
-                                    <option value="fa-regular fa-file-pdf">📄 Dokumen PDF</option>
-                                    <option value="fa-solid fa-book-bible">📖 Buku / Liturgi</option>
-                                    <option value="fa-regular fa-file-word">📝 Dokumen Word</option>
-                                    <option value="fa-solid fa-file-lines">📊 Catatan / Laporan</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="flex justify-end gap-2 pt-2">
-                            <button type="button" onclick="resetDownloadForm()" class="px-4 py-2 text-xs bg-slate-200 text-slate-700 rounded-lg font-bold">Batal / Reset</button>
-                            <button type="submit" id="btnSaveDownload" class="px-5 py-2 text-xs bg-church-600 hover:bg-church-700 text-white rounded-lg font-bold shadow">Simpan Berkas</button>
-                        </div>
-                    </form>
-
-                    <div class="overflow-x-auto rounded-xl border border-slate-200">
-                        <table class="min-w-full divide-y divide-slate-200 text-sm">
-                            <thead class="bg-slate-50 text-xs font-bold text-slate-500 uppercase">
-                                <tr>
-                                    <th class="px-4 py-3 text-left">Berkas</th>
-                                    <th class="px-4 py-3 text-left">URL Tautan</th>
-                                    <th class="px-4 py-3 text-center">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody id="adminDownloadsList" class="bg-white divide-y divide-slate-200">
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- TAB 2: Kelola Galeri -->
-                <div id="adminTab-gallery" class="admin-tab-content hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8 animate-fade-in space-y-8">
-                    <div class="border-b border-slate-100 pb-4">
-                        <h2 class="text-2xl font-bold text-slate-800">Kelola Galeri Foto</h2>
-                        <p class="text-sm text-slate-500 mt-1">Tempelkan link gambar langsung (Direct Link URL) untuk memperbarui galeri gereja.</p>
-                    </div>
-
-                    <form id="galleryForm" onsubmit="handleGallerySubmit(event)" class="bg-slate-50 p-6 rounded-xl border border-slate-200 space-y-4">
-                        <h3 class="font-bold text-church-900 text-sm"><i class="fa-solid fa-plus-circle mr-1"></i> Tambah Foto Galeri Baru</h3>
-                        <input type="hidden" id="galEditIndex" value="-1">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Judul / Keterangan Foto</label>
-                                <input type="text" id="galTitle" required placeholder="Contoh: Ibadah Syukur Rayon" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:border-church-500">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Link Gambar (URL Preview / Direct Link)</label>
-                                <input type="url" id="galUrl" required placeholder="https://..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:border-church-500">
-                            </div>
-                        </div>
-                        <div class="flex justify-end gap-2 pt-2">
-                            <button type="button" onclick="resetGalleryForm()" class="px-4 py-2 text-xs bg-slate-200 text-slate-700 rounded-lg font-bold">Batal</button>
-                            <button type="submit" id="btnSaveGallery" class="px-5 py-2 text-xs bg-church-600 hover:bg-church-700 text-white rounded-lg font-bold shadow">Simpan Foto</button>
-                        </div>
-                    </form>
-
-                    <div class="overflow-x-auto rounded-xl border border-slate-200">
-                        <table class="min-w-full divide-y divide-slate-200 text-sm">
-                            <thead class="bg-slate-50 text-xs font-bold text-slate-500 uppercase">
-                                <tr>
-                                    <th class="px-4 py-3 text-left">Preview</th>
-                                    <th class="px-4 py-3 text-left">Keterangan</th>
-                                    <th class="px-4 py-3 text-left">URL Gambar</th>
-                                    <th class="px-4 py-3 text-center">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody id="adminGalleryList" class="bg-white divide-y divide-slate-200">
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- TAB 3: Data Jemaat -->
-                <div id="adminTab-data" class="admin-tab-content hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8 animate-fade-in">
-                    <div class="flex flex-col md:flex-row md:items-center justify-between mb-6 border-b border-slate-100 pb-4 gap-4">
-                        <div>
-                            <h2 class="text-2xl font-bold text-slate-800">Data Jemaat Terdaftar</h2>
-                            <p class="text-sm text-slate-500 mt-1">Data ditarik dari Database Utama (Google Sheet).</p>
-                        </div>
-                        <button onclick="loadMembersData()" class="bg-church-50 text-church-700 border border-church-200 hover:bg-church-100 px-4 py-2.5 rounded-lg font-bold text-sm transition flex items-center justify-center gap-2 shadow-sm">
-                            <i class="fa-solid fa-sync"></i> Refresh Data
-                        </button>
-                    </div>
-
-                    <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
-                        <table class="min-w-full divide-y divide-slate-200">
-                            <thead class="bg-slate-50">
-                                <tr>
-                                    <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Nama & Kontak</th>
-                                    <th scope="col" class="px-4 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">L/P</th>
-                                    <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">TTL</th>
-                                    <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Lingkungan</th>
-                                    <th scope="col" class="px-6 py-4 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Sakramen</th>
-                                </tr>
-                            </thead>
-                            <tbody id="membersTableBody" class="bg-white divide-y divide-slate-200 text-sm">
-                                <tr><td colspan="5" class="px-6 py-12 text-center text-slate-500"><div class="loader mx-auto"></div></td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
     </main>
 
     <footer class="bg-slate-900 text-slate-400 py-8 border-t border-slate-800 mt-auto">
@@ -614,14 +471,8 @@
             </div>
             <div class="px-6 py-5">
                 <p id="modalMessage" class="text-slate-600 text-sm leading-relaxed"></p>
-                <div id="adminPinArea" class="hidden mt-5">
-                    <label class="block text-xs font-bold text-slate-500 mb-1">PIN Otorisasi Sekretariat</label>
-                    <input type="password" id="adminPinInput" placeholder="• • • •" class="w-full rounded-lg border-slate-300 border px-4 py-3 text-center text-2xl tracking-[0.5em] focus:border-church-500 focus:ring-2 outline-none font-mono bg-slate-50">
-                    <p class="text-[11px] text-amber-600 mt-2 text-center bg-amber-50 p-2 rounded border border-amber-100">PIN Hubungi <strong>Admin</strong></p>
-                </div>
             </div>
             <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
-                <button id="modalBtnCancel" onclick="closeModal()" class="hidden px-4 py-2.5 rounded-lg text-sm font-bold text-slate-500 hover:bg-slate-200 transition">Batal</button>
                 <button id="modalBtnAction" onclick="closeModal()" class="px-6 py-2.5 rounded-lg text-sm font-bold bg-church-600 text-white hover:bg-church-700 transition shadow">OK</button>
             </div>
         </div>
@@ -646,13 +497,13 @@
         const DEFAULT_DOWNLOADS = [];
         const DEFAULT_GALLERY = [];
 
-        let isAdminAuthed = false;
         let activeDownloads = [...DEFAULT_DOWNLOADS];
         let activeGallery = [...DEFAULT_GALLERY];
 
         window.navigateTo = function(viewId) {
             document.querySelectorAll('.page-view').forEach(el => el.classList.remove('active'));
-            document.getElementById(`view-${viewId}`).classList.add('active');
+            const target = document.getElementById(`view-${viewId}`);
+            if (target) target.classList.add('active');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         };
 
@@ -660,17 +511,22 @@
             document.getElementById('mobileMenu').classList.toggle('hidden');
         };
 
+        window.closeModal = function() {
+            const modal = document.getElementById('customModal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        };
+
         window.showModal = function(type, title, message, actionCallback = null) {
             const modal = document.getElementById('customModal');
             const icon = document.getElementById('modalIcon');
             const btnAction = document.getElementById('modalBtnAction');
-            const btnCancel = document.getElementById('modalBtnCancel');
             
             document.getElementById('modalTitle').innerText = title;
             document.getElementById('modalMessage').innerHTML = message;
-            document.getElementById('adminPinArea').classList.add('hidden');
             
-            btnCancel.classList.add('hidden');
             btnAction.innerText = 'Tutup';
             btnAction.onclick = () => { closeModal(); if(actionCallback) actionCallback(); };
             
@@ -678,17 +534,12 @@
                 icon.className = 'fa-solid fa-circle-check text-emerald-500 text-3xl';
             } else if (type === 'error') {
                 icon.className = 'fa-solid fa-triangle-exclamation text-rose-500 text-3xl';
-            } else if (type === 'admin') {
-                icon.className = 'fa-solid fa-shield-halved text-amber-500 text-3xl';
-                document.getElementById('adminPinArea').classList.remove('hidden');
-                document.getElementById('adminPinInput').value = '';
-                btnCancel.classList.remove('hidden');
-                btnAction.innerText = 'Verifikasi';
-                btnAction.onclick = () => { processAdminLogin(); };
+            } else {
+                icon.className = 'fa-solid fa-info-circle text-blue-500 text-3xl';
             }
+
             modal.classList.remove('hidden');
             modal.classList.add('flex');
-            if(type === 'admin') setTimeout(() => document.getElementById('adminPinInput').focus(), 100);
         };
 
         function checkUserLoginStatus() {
@@ -785,9 +636,7 @@
                             gender: rawData[i][16] || '-',
                             birthPlace: rawData[i][3] || '-',
                             birthDate: rawData[i][4] || '-',
-                            rayon: rawData[i][6] || '-',
-                            isBaptized: "-",
-                            isSidi: "-"
+                            rayon: rawData[i][6] || '-'
                         });
                     }
                 } else {
@@ -797,22 +646,12 @@
                         gender: m.jenis_kelamin || '-',
                         birthPlace: m.tempat_lahir || '-',
                         birthDate: m.tanggal_lahir || '-',
-                        rayon: m.rayon || '-',
-                        isBaptized: "-",
-                        isSidi: "-"
+                        rayon: m.rayon || '-'
                     }));
                 }
                 return formatted;
             } catch(e) { console.log("Gagal tarik jemaat", e); }
             return [];
-        }
-
-        async function apiSaveDownloads(arr) {
-            try { await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action: "saveDownloads", data: arr }), mode: 'no-cors' }); } catch(e) {}
-        }
-
-        async function apiSaveGallery(arr) {
-            try { await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action: "saveGallery", data: arr }), mode: 'no-cors' }); } catch(e) {}
         }
 
         async function initApp() {
@@ -829,13 +668,11 @@
             apiGetDownloads().then(data => {
                 activeDownloads = data;
                 renderPublicDownloads();
-                renderAdminDownloads();
             });
 
             apiGetGallery().then(data => {
                 activeGallery = data;
                 renderPublicGallery();
-                renderAdminGallery();
             });
         }
 
@@ -860,69 +697,6 @@
             container.innerHTML = html;
         }
 
-        function renderAdminDownloads() {
-            const tbody = document.getElementById('adminDownloadsList');
-            let html = '';
-            activeDownloads.forEach((d, index) => {
-                html += `
-                    <tr>
-                        <td class="px-4 py-3">
-                            <div class="font-bold text-slate-800"><i class="${d.icon} text-church-600 mr-2"></i>${d.title}</div>
-                            <div class="text-xs text-slate-500">${d.subtitle}</div>
-                        </td>
-                        <td class="px-4 py-3 text-xs text-blue-600 truncate max-w-xs"><a href="${d.url}" target="_blank">${d.url}</a></td>
-                        <td class="px-4 py-3 text-center whitespace-nowrap">
-                            <button onclick="editDownload(${index})" class="text-amber-600 hover:text-amber-800 p-1 font-bold mr-2"><i class="fa-solid fa-pen"></i></button>
-                            <button onclick="deleteDownload(${index})" class="text-rose-600 hover:text-rose-800 p-1 font-bold"><i class="fa-solid fa-trash"></i></button>
-                        </td>
-                    </tr>
-                `;
-            });
-            tbody.innerHTML = html || `<tr><td colspan="3" class="text-center py-4 text-slate-400">Kosong</td></tr>`;
-        }
-
-        window.handleDownloadSubmit = async function(e) {
-            e.preventDefault();
-            const idx = parseInt(document.getElementById('dlEditIndex').value);
-            const newItem = {
-                title: document.getElementById('dlTitle').value,
-                subtitle: document.getElementById('dlSubtitle').value,
-                url: document.getElementById('dlUrl').value,
-                icon: document.getElementById('dlIcon').value
-            };
-            if(idx > -1) { activeDownloads[idx] = newItem; } 
-            else { activeDownloads.push(newItem); }
-            
-            await apiSaveDownloads(activeDownloads);
-            renderPublicDownloads();
-            renderAdminDownloads();
-            resetDownloadForm();
-            showModal('success', 'Berhasil', 'Berkas unduhan berhasil disimpan.');
-        };
-
-        window.editDownload = function(index) {
-            const d = activeDownloads[index];
-            document.getElementById('dlEditIndex').value = index;
-            document.getElementById('dlTitle').value = d.title;
-            document.getElementById('dlSubtitle').value = d.subtitle;
-            document.getElementById('dlUrl').value = d.url;
-            document.getElementById('dlIcon').value = d.icon;
-        };
-
-        window.deleteDownload = async function(index) {
-            if(confirm("Hapus berkas ini?")) {
-                activeDownloads.splice(index, 1);
-                await apiSaveDownloads(activeDownloads);
-                renderPublicDownloads();
-                renderAdminDownloads();
-            }
-        };
-
-        window.resetDownloadForm = function() {
-            document.getElementById('downloadForm').reset();
-            document.getElementById('dlEditIndex').value = "-1";
-        };
-
         function renderPublicGallery() {
             const container = document.getElementById('displayGalleryGrid');
             if(activeGallery.length === 0) {
@@ -943,64 +717,54 @@
             });
             container.innerHTML = html;
         }
+		
+		window.updateGalleryNavButtons = function() {
+            const container = document.getElementById('displayGalleryGrid');
+            const prevBtn = document.getElementById('galleryPrevBtn');
+            const nextBtn = document.getElementById('galleryNextBtn');
+            if (!container || !prevBtn || !nextBtn) return;
 
-        function renderAdminGallery() {
-            const tbody = document.getElementById('adminGalleryList');
-            let html = '';
-            activeGallery.forEach((g, index) => {
-                html += `
-                    <tr>
-                        <td class="px-4 py-3"><img src="${g.url}" class="w-16 h-12 object-cover rounded shadow-sm" onerror="this.src='https://placehold.co/100x75?text=Error'"></td>
-                        <td class="px-4 py-3 font-bold text-slate-800">${g.title}</td>
-                        <td class="px-4 py-3 text-xs text-blue-600 truncate max-w-xs"><a href="${g.url}" target="_blank">${g.url}</a></td>
-                        <td class="px-4 py-3 text-center whitespace-nowrap">
-                            <button onclick="editGallery(${index})" class="text-amber-600 hover:text-amber-800 p-1 font-bold mr-2"><i class="fa-solid fa-pen"></i></button>
-                            <button onclick="deleteGallery(${index})" class="text-rose-600 hover:text-rose-800 p-1 font-bold"><i class="fa-solid fa-trash"></i></button>
-                        </td>
-                    </tr>
-                `;
-            });
-            tbody.innerHTML = html || `<tr><td colspan="4" class="text-center py-4 text-slate-400">Kosong</td></tr>`;
-        }
+            const maxScrollLeft = container.scrollWidth - container.clientWidth;
+            const hasOverflow = maxScrollLeft > 4;
 
-        window.handleGallerySubmit = async function(e) {
-            e.preventDefault();
-            const idx = parseInt(document.getElementById('galEditIndex').value);
-            const newItem = {
-                title: document.getElementById('galTitle').value,
-                url: document.getElementById('galUrl').value
-            };
-            if(idx > -1) { activeGallery[idx] = newItem; } 
-            else { activeGallery.push(newItem); }
-            
-            await apiSaveGallery(activeGallery);
-            renderPublicGallery();
-            renderAdminGallery();
-            resetGalleryForm();
-            showModal('success', 'Berhasil', 'Foto galeri berhasil disimpan.');
-        };
+            if (!hasOverflow) {
+                prevBtn.classList.add('hidden');
+                prevBtn.classList.remove('flex');
+                nextBtn.classList.add('hidden');
+                nextBtn.classList.remove('flex');
+                return;
+            }
 
-        window.editGallery = function(index) {
-            const g = activeGallery[index];
-            document.getElementById('galEditIndex').value = index;
-            document.getElementById('galTitle').value = g.title;
-            document.getElementById('galUrl').value = g.url;
-        };
+            if (container.scrollLeft <= 4) {
+                prevBtn.classList.add('hidden');
+                prevBtn.classList.remove('flex');
+            } else {
+                prevBtn.classList.remove('hidden');
+                prevBtn.classList.add('flex');
+            }
 
-        window.deleteGallery = async function(index) {
-            if(confirm("Hapus foto ini dari galeri?")) {
-                activeGallery.splice(index, 1);
-                await apiSaveGallery(activeGallery);
-                renderPublicGallery();
-                renderAdminGallery();
+            if (container.scrollLeft >= maxScrollLeft - 4) {
+                nextBtn.classList.add('hidden');
+                nextBtn.classList.remove('flex');
+            } else {
+                nextBtn.classList.remove('hidden');
+                nextBtn.classList.add('flex');
             }
         };
 
-        window.resetGalleryForm = function() {
-            document.getElementById('galleryForm').reset();
-            document.getElementById('galEditIndex').value = "-1";
+        window.slideGallery = function(direction) {
+            const container = document.getElementById('displayGalleryGrid');
+            if (!container) return;
+
+            const firstCard = container.querySelector('div.snap-center');
+            const step = firstCard ? firstCard.getBoundingClientRect().width + 16 : Math.max(260, container.clientWidth * 0.75);
+            container.scrollBy({
+                left: direction * step,
+                behavior: 'smooth'
+            });
         };
 
+        window.addEventListener('resize', updateGalleryNavButtons);
         window.handleRegistration = async function(e) {
             e.preventDefault();
             const btn = document.getElementById('btnSubmitReg');
@@ -1045,75 +809,6 @@
                 btn.innerHTML = `<span>Kirim Data Jemaat</span> <i class="fa-solid fa-paper-plane"></i>`;
                 btn.disabled = false;
             }
-        };
-
-        window.showAdminLogin = function() {
-            if (isAdminAuthed) {
-                navigateTo('admin');
-                switchAdminTab('downloads');
-            } else {
-                showModal('admin', 'Autentikasi Sekretariat', 'Masukkan PIN otorisasi untuk mengakses Panel.');
-            }
-        };
-
-        window.processAdminLogin = function() {
-            const pin = document.getElementById('adminPinInput').value;
-            if (pin === '4321') {
-                isAdminAuthed = true;
-                closeModal();
-                navigateTo('admin');
-                switchAdminTab('downloads');
-            } else {
-                document.getElementById('modalMessage').innerHTML = `<span class="text-rose-600 font-bold">PIN Salah!</span>`;
-                document.getElementById('adminPinInput').value = '';
-            }
-        };
-
-        window.logoutAdmin = function() {
-            isAdminAuthed = false;
-            navigateTo('home');
-            showModal('success', 'Berhasil Keluar', 'Anda keluar dari Panel Sekretariat.');
-        };
-
-        window.switchAdminTab = function(tabName) {
-            document.querySelectorAll('.admin-tab-content').forEach(el => el.classList.add('hidden'));
-            document.querySelectorAll('.admin-tab-btn').forEach(el => {
-                el.classList.remove('bg-church-600', 'text-white', 'shadow');
-                el.classList.add('text-slate-600', 'hover:bg-slate-100');
-            });
-            document.getElementById(`tabBtn-${tabName}`).classList.remove('text-slate-600', 'hover:bg-slate-100');
-            document.getElementById(`tabBtn-${tabName}`).classList.add('bg-church-600', 'text-white', 'shadow');
-            document.getElementById(`adminTab-${tabName}`).classList.remove('hidden');
-
-            if(tabName === 'data') loadMembersData();
-            if(tabName === 'downloads') renderAdminDownloads();
-            if(tabName === 'gallery') renderAdminGallery();
-        };
-
-        window.loadMembersData = async function() {
-            const tbody = document.getElementById('membersTableBody');
-            tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-500"><div class="loader mx-auto"></div></td></tr>`;
-            
-            const members = await apiGetMembers();
-            
-            if (members.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-10 text-center text-slate-400 italic">Belum ada data jemaat.</td></tr>`;
-                return;
-            }
-            
-            let html = '';
-            members.forEach(m => {
-                html += `
-                    <tr class="hover:bg-church-50 transition-colors">
-                        <td class="px-6 py-4"><div class="font-bold text-slate-900">${m.name}</div><div class="text-xs text-slate-500">${m.phone || '-'}</div></td>
-                        <td class="px-4 py-4 text-slate-600 font-medium">${m.gender === 'Laki-laki' ? 'L' : (m.gender === 'Perempuan' ? 'P' : m.gender)}</td>
-                        <td class="px-6 py-4 text-slate-600 text-xs">${m.birthPlace}, ${m.birthDate}</td>
-                        <td class="px-6 py-4"><span class="px-2 py-1 bg-church-100 text-church-800 rounded text-xs font-bold">${m.rayon}</span></td>
-                        <td class="px-6 py-4">${m.isBaptized === "Ya" ? 'Baptis ' : ''}${m.isSidi === "Ya" ? 'Sidi' : ''}</td>
-                    </tr>
-                `;
-            });
-            tbody.innerHTML = html;
         };
 
         window.addEventListener('DOMContentLoaded', initApp);
