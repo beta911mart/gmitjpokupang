@@ -3107,9 +3107,10 @@ function runStartupSequence() {
  * Merampungkan penyusunan variabel memori lokal, menghimpun inisialisasi awal, dan menetapkan serangkaian event pengendali pergerakan Assistive Ball.
  */
 document.addEventListener("DOMContentLoaded", () => {
-    if (localStorage.getItem('gmit_lite_mode') === 'true') {
-        window.location.href = 'jpoLITE.html'; 
-        return; 
+    const manualMode = sessionStorage.getItem("gmit_manual_view_mode");
+    if (manualMode !== "app" && localStorage.getItem('gmit_lite_mode') === 'true') {
+        window.location.replace('jpoLITE.html');
+        return;
     }
 
     const savedTheme = localStorage.getItem('gmit_selected_theme') || 'slate';
