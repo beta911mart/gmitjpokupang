@@ -6,48 +6,47 @@
     <title>GMIT Pniel Oebobo - LITE</title>
 
     <!-- Deteksi Dimensi & Orientasi Layar Otomatis (Anti-Loop) -->
-    <script>
-      (function () {
-        const APP_FILE = "index.html";
-        const LITE_FILE = "jpoLITE.html";
-        const BREAKPOINT_WIDTH = 768;
+<script>
+  (function () {
+    const MOBILE_FILE = "index.html";
+    const DESKTOP_FILE = "jpoLITE.html";
+    const DESKTOP_MIN_WIDTH = 768;
 
-        if (window.location.protocol === "file:") return;
+    if (window.location.protocol === "file:") return;
 
-        const params = new URLSearchParams(window.location.search);
-        const viewParam = params.get("view");
+    const params = new URLSearchParams(window.location.search);
+    const viewParam = params.get("view");
 
-        if (viewParam === "lite") {
-          sessionStorage.setItem("gmit_manual_view_mode", "lite");
-          localStorage.setItem("gmit_lite_mode", "true");
-          return;
-        }
-        if (viewParam === "app") {
-          sessionStorage.setItem("gmit_manual_view_mode", "app");
-          localStorage.removeItem("gmit_lite_mode");
-          return;
-        }
+    if (viewParam === "desktop" || viewParam === "lite") {
+      sessionStorage.setItem("gmit_manual_view_mode", "desktop");
+      return;
+    }
+    if (viewParam === "mobile" || viewParam === "app") {
+      sessionStorage.setItem("gmit_manual_view_mode", "mobile");
+      localStorage.removeItem("gmit_lite_mode");
+      return;
+    }
 
-        const sessionManual = sessionStorage.getItem("gmit_manual_view_mode");
-        if (sessionManual === "lite" || sessionManual === "app") {
-          return;
-        }
+    const sessionManual = sessionStorage.getItem("gmit_manual_view_mode");
+    if (sessionManual === "desktop" || sessionManual === "mobile") {
+      return;
+    }
 
-        const width = window.innerWidth || document.documentElement.clientWidth || 0;
-        const isPortrait =
-          window.matchMedia && window.matchMedia("(orientation: portrait)").matches;
+    const width = window.innerWidth || document.documentElement.clientWidth || 0;
+    const isPortrait =
+      window.matchMedia && window.matchMedia("(orientation: portrait)").matches;
 
-        const shouldBeLite = width < BREAKPOINT_WIDTH || (isPortrait && width < 900);
-        const path = window.location.pathname.toLowerCase();
-        const currentlyOnLite = path.endsWith("/jpolite.html") || path === "jpolite.html";
+    const shouldBeDesktop = width >= DESKTOP_MIN_WIDTH && !isPortrait;
+    const path = window.location.pathname.toLowerCase();
+    const currentlyOnDesktop = path.endsWith("/jpolite.html") || path === "jpolite.html";
 
-        if (shouldBeLite && !currentlyOnLite) {
-          window.location.replace(LITE_FILE);
-        } else if (!shouldBeLite && currentlyOnLite) {
-          window.location.replace(APP_FILE);
-        }
-      })();
-    </script>
+    if (shouldBeDesktop && !currentlyOnDesktop) {
+      window.location.replace(DESKTOP_FILE);
+    } else if (!shouldBeDesktop && currentlyOnDesktop) {
+      window.location.replace(MOBILE_FILE);
+    }
+  })();
+</script>
     
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
