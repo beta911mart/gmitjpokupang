@@ -166,8 +166,28 @@
                         <span class="inline-block py-1 px-3 rounded-full bg-church-800 text-church-100 text-sm font-semibold border border-church-700">
                             Selamat Datang di Website Jemaat (Versi LITE)
                         </span>
-						<a href="index.html" onclick="event.preventDefault(); setManualViewMode('mobile', 'index.html');" class="inline-block py-1 px-4 rounded-full bg-white/10 hover:bg-white/20 text-yellow-400 text-xs font-bold border border-white/20 transition backdrop-blur-sm shadow-sm">
-						    PINDAH ke Versi Aplikasi <i class="fa-solid fa-arrow-right ml-1"></i>
+						<a href="index.html"
+						   onclick="event.preventDefault(); setManualViewMode('mobile', 'index.html');"
+						   class="group relative inline-flex items-center gap-2.5 py-1.5 px-4 rounded-full bg-gradient-to-r from-amber-400/20 via-yellow-300/15 to-amber-400/20 hover:from-amber-400/30 hover:to-yellow-300/25 text-yellow-300 hover:text-yellow-200 text-xs font-bold border border-yellow-400/40 hover:border-yellow-300/70 transition-all duration-300 backdrop-blur-sm shadow-[0_0_20px_rgba(251,191,36,0.18)] hover:shadow-[0_0_25px_rgba(251,191,36,0.35)] overflow-hidden">
+
+						    <!-- Kilau halus saat diarahkan -->
+						    <span class="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-white/20 to-transparent"></span>
+
+						    <!-- Ikon HP + titik aktif berdenyut -->
+						    <span class="relative flex items-center justify-center w-5 h-5 rounded-full bg-yellow-400/20 text-yellow-300">
+						        <i class="fa-solid fa-mobile-screen-button text-[11px]"></i>
+						        <span class="absolute -top-0.5 -right-0.5 flex h-2 w-2">
+						            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-300 opacity-75"></span>
+						            <span class="relative inline-flex rounded-full h-2 w-2 bg-yellow-400"></span>
+						        </span>
+						    </span>
+
+						    <!-- Teks animasi berganti -->
+						    <span id="mobileSwitchAnimatedText" class="transition-opacity duration-300">
+						        Beralih ke Versi Mobile · Rincian Lengkap
+						    </span>
+
+						    <i class="fa-solid fa-arrow-right text-[11px] transform group-hover:translate-x-1 transition-transform duration-300"></i>
 						</a>
                     </div>
                     <h1 class="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight mb-6 uppercase font-serif drop-shadow-md">
@@ -478,6 +498,27 @@
     </div>
 
     <script>
+		(function initMobileSwitchTicker() {
+		  const el = document.getElementById("mobileSwitchAnimatedText");
+		  if (!el) return;
+
+		  const messages = [
+		    "Beralih ke Versi Mobile · Rincian Lengkap",
+		    "Tampilan HP & Fitur Aplikasi (Mobile)",
+		    "Klik untuk Mode Mobile & Info Lengkap"
+		  ];
+		  let idx = 0;
+
+		  setInterval(() => {
+		    el.style.opacity = "0";
+		    setTimeout(() => {
+		      idx = (idx + 1) % messages.length;
+	      el.textContent = messages[idx];
+		      el.style.opacity = "1";
+		    }, 250);
+		  }, 3200);
+		})();
+		
         function setManualViewMode(mode, targetUrl) {
             sessionStorage.setItem("gmit_manual_view_mode", mode);
             if (mode === "lite") {
