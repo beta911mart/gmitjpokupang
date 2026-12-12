@@ -7,6 +7,50 @@
     <meta name="description" content="WebApp GMIT Jemaat Pniel Oebobo, Kupang. Temukan informasi jadwal ibadah, warta jemaat, kegiatan pemuda, dan pelayanan kasih di sini.">
     <meta name="keywords" content="Gereja Pniel Oebobo, GMIT Pniel Oebobo, GMit JPO Kupang, Jadwal Ibadah Pniel Oebobo">
     <meta name="google-site-verification" content="cC7ZUJE57oQGBvbN9gBkcYj51ADXa9GVsnGVrswXddY" />
+
+    <!-- Deteksi Dimensi & Orientasi Layar Otomatis (Anti-Loop) -->
+    <script>
+      (function () {
+        const APP_FILE = "index.html";
+        const LITE_FILE = "jpoLITE.html";
+        const BREAKPOINT_WIDTH = 768;
+
+        if (window.location.protocol === "file:") return;
+
+        const params = new URLSearchParams(window.location.search);
+        const viewParam = params.get("view");
+
+        if (viewParam === "lite") {
+          sessionStorage.setItem("gmit_manual_view_mode", "lite");
+          localStorage.setItem("gmit_lite_mode", "true");
+          return;
+        }
+        if (viewParam === "app") {
+          sessionStorage.setItem("gmit_manual_view_mode", "app");
+          localStorage.removeItem("gmit_lite_mode");
+          return;
+        }
+
+        const sessionManual = sessionStorage.getItem("gmit_manual_view_mode");
+        if (sessionManual === "lite" || sessionManual === "app") {
+          return;
+        }
+
+        const width = window.innerWidth || document.documentElement.clientWidth || 0;
+        const isPortrait =
+          window.matchMedia && window.matchMedia("(orientation: portrait)").matches;
+
+        const shouldBeLite = width < BREAKPOINT_WIDTH || (isPortrait && width < 900);
+        const path = window.location.pathname.toLowerCase();
+        const currentlyOnLite = path.endsWith("/jpolite.html") || path === "jpolite.html";
+
+        if (shouldBeLite && !currentlyOnLite) {
+          window.location.replace(LITE_FILE);
+        } else if (!shouldBeLite && currentlyOnLite) {
+          window.location.replace(APP_FILE);
+        }
+      })();
+    </script>
     
     <!-- Open Graph / Social Media Preview Thumbnail Tags -->
     <meta property="og:type" content="website">
@@ -111,7 +155,7 @@
                     <button onclick="installPWA()" class="w-full bg-purple-600 hover:bg-purple-700 text-white py-2.5 px-3 rounded-xl text-xs font-semibold transition duration-500 flex items-center justify-center gap-2 shadow-md">
                         📲 Tambahkan ke Beranda
                     </button>
-                    <a href="jpoLITE.html" class="w-full bg-slate-800 hover:bg-slate-700 text-yellow-400 border border-slate-700 py-2.5 px-3 rounded-xl text-xs font-semibold transition duration-500 flex items-center justify-center gap-2 shadow-sm">
+                    <a href="jpoLITE.html" onclick="event.preventDefault(); setManualViewMode('lite', 'jpoLITE.html');" class="w-full bg-slate-800 hover:bg-slate-700 text-yellow-400 border border-slate-700 py-2.5 px-3 rounded-xl text-xs font-semibold transition duration-500 flex items-center justify-center gap-2 shadow-sm">
                         ⚡ Beralih ke Versi LITE
                     </a>
                 </div>
