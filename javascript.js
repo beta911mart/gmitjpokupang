@@ -3873,6 +3873,7 @@ function startGuidedWalkthrough(onComplete) {
 
     showStep(0);
 }
+
 /**
  * Menyimpan pilihan mode tampilan (app atau lite) secara manual untuk sesi/perangkat ini.
  */
@@ -3886,6 +3887,19 @@ function setManualViewMode(mode, targetUrl) {
     if (targetUrl) {
         window.location.href = targetUrl;
     }
+    /**
+ * Menyimpan pilihan mode tampilan ('mobile' atau 'desktop') untuk sesi aktif.
+ */
+function setManualViewMode(mode, targetUrl) {
+    const normalizedMode = (mode === "desktop" || mode === "lite") ? "desktop" : "mobile";
+    sessionStorage.setItem("gmit_manual_view_mode", normalizedMode);
+    if (normalizedMode === "mobile") {
+        localStorage.removeItem("gmit_lite_mode");
+    }
+    if (targetUrl) {
+        window.location.href = targetUrl;
+    }
+}
 }
 /**
  * Mengecek apakah channel YouTube sedang siaran langsung secara otomatis
