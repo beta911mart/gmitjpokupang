@@ -1086,6 +1086,7 @@
             const target = (window.eventsCacheList || []).find(e => String(e.id) === String(eventId)) || {};
             const actionCandidates = ["deleteEvent", "removeEvent", "hapusEvent", "deleteAgenda", "removeAgenda"];
             let lastError = null;
+            let deletedSuccess = false;
 
             for (const act of actionCandidates) {
                 try {
@@ -1113,15 +1114,24 @@
                         throw new Error(msg || "Server gagal menghapus kegiatan.");
                     }
 
-                    alert(msg || "Kegiatan berhasil dihapus.");
-                    await fetchEventsForAdmin();
-                    return;
+                    deletedSuccess = true;
+                    break;
                 } catch (err) {
                     lastError = err && err.message ? err.message : String(err);
                 }
             }
 
-            alert("Gagal menghapus kegiatan: " + (lastError || "Action hapus belum terdaftar di Google Apps Script."));
+            await fetchEventsForAdmin();
+            const stillExists = (window.eventsCacheList || []).some(e =>
+                (eventId && String(e.id) === String(eventId)) ||
+                (target.nama_kegiatan && e.nama_kegiatan === target.nama_kegiatan && (!target.tanggal || String(e.tanggal).indexOf(String(target.tanggal)) === 0))
+            );
+
+            if (deletedSuccess || !stillExists) {
+                alert("Kegiatan berhasil dihapus.");
+            } else {
+                alert("Gagal menghapus kegiatan: " + (lastError || "Action hapus belum terdaftar di Google Apps Script."));
+            }
         }
 
         // --- 7. INPUT RENUNGAN ---
