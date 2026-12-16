@@ -1012,10 +1012,15 @@
             }
 
             const admin = getActiveAdminSession();
-            const payload = {
-                action: isEdit ? "updateEvent" : "addEvent",
+            const originalTarget = isEdit
+                ? ((window.eventsCacheList || []).find(ev => String(ev.id) === String(editId)) || {})
+                : {};
+
+            const basePayload = {
                 event_id: editId,
                 id: editId,
+                old_nama_kegiatan: originalTarget.nama_kegiatan || "",
+                old_tanggal: originalTarget.tanggal || "",
                 admin_id: admin.id,
                 admin_nama: admin.nama,
                 catatan_log: isEdit ? `Memperbarui agenda kegiatan: ${namaKegiatan}` : `Menambahkan agenda kegiatan baru: ${namaKegiatan}`,
@@ -1032,11 +1037,31 @@
             }
 
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify(payload)
-                });
-                const result = await parseGasResponse(res);
+                const candidates = isEdit
+                    ? ["updateEvent", "editEvent", "addEvent"]
+                    : ["addEvent"];
+                let result = null;
+                let lastUnknownMsg = "";
+
+                for (const act of candidates) {
+                    const res = await fetch(SCRIPT_URL, {
+                        method: "POST",
+                        body: JSON.stringify({ ...basePayload, action: act, is_edit: isEdit })
+                    });
+                    const parsed = await parseGasResponse(res);
+                    const msg = String(parsed && parsed.message ? parsed.message : "");
+
+                    if (/unknown action/i.test(msg)) {
+                        lastUnknownMsg = msg;
+                        continue;
+                    }
+                    result = parsed;
+                    break;
+                }
+
+                if (!result) {
+                    throw new Error(lastUnknownMsg || "Action simpan/edit agenda belum terdaftar di Google Apps Script.");
+                }
 
                 if (result.status === "error" || result.status === "failed") {
                     throw new Error(result.message || "Server menolak penyimpanan kegiatan.");
@@ -1059,7 +1084,7 @@
             if (!confirm("Yakin ingin menghapus agenda kegiatan ini?")) return;
             const admin = getActiveAdminSession();
             const target = (window.eventsCacheList || []).find(e => String(e.id) === String(eventId)) || {};
-            const actionCandidates = ["removeEvent", "hapusEvent", "deleteAgenda", "removeAgenda", "deleteEvent"];
+            const actionCandidates = ["deleteEvent", "removeEvent", "hapusEvent", "deleteAgenda", "removeAgenda"];
             let lastError = null;
 
             for (const act of actionCandidates) {
