@@ -1058,24 +1058,45 @@
         async function deleteEvent(eventId) {
             if (!confirm("Yakin ingin menghapus agenda kegiatan ini?")) return;
             const admin = getActiveAdminSession();
-            try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify({
-                        action: "deleteEvent",
-                        event_id: eventId,
-                        id: eventId,
-                        admin_id: admin.id,
-                        admin_nama: admin.nama,
-                        catatan_log: "Menghapus agenda kegiatan"
-                    })
-                });
-                const result = await parseGasResponse(res);
-                alert(result.message || "Kegiatan berhasil dihapus.");
-                fetchEventsForAdmin();
-            } catch (err) {
-                alert("Gagal menghapus kegiatan: " + err);
+            const target = (window.eventsCacheList || []).find(e => String(e.id) === String(eventId)) || {};
+            const actionCandidates = ["removeEvent", "hapusEvent", "deleteAgenda", "removeAgenda", "deleteEvent"];
+            let lastError = null;
+
+            for (const act of actionCandidates) {
+                try {
+                    const res = await fetch(SCRIPT_URL, {
+                        method: "POST",
+                        body: JSON.stringify({
+                            action: act,
+                            event_id: eventId,
+                            id: eventId,
+                            nama_kegiatan: target.nama_kegiatan || "",
+                            tanggal: target.tanggal || "",
+                            admin_id: admin.id,
+                            admin_nama: admin.nama,
+                            catatan_log: `Menghapus agenda kegiatan: ${target.nama_kegiatan || eventId}`
+                        })
+                    });
+                    const result = await parseGasResponse(res);
+                    const msg = String(result && result.message ? result.message : "");
+
+                    if (/unknown action/i.test(msg)) {
+                        lastError = msg;
+                        continue;
+                    }
+                    if (result && (result.status === "error" || result.status === "failed")) {
+                        throw new Error(msg || "Server gagal menghapus kegiatan.");
+                    }
+
+                    alert(msg || "Kegiatan berhasil dihapus.");
+                    await fetchEventsForAdmin();
+                    return;
+                } catch (err) {
+                    lastError = err && err.message ? err.message : String(err);
+                }
             }
+
+            alert("Gagal menghapus kegiatan: " + (lastError || "Action hapus belum terdaftar di Google Apps Script."));
         }
 
         // --- 7. INPUT RENUNGAN ---
