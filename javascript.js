@@ -126,6 +126,12 @@ function replaceNavState(funcName, args = []) {
  * Menangani event klik tombol "Kembali" perangkat/browser untuk menutup modal atau beralih ke halaman sebelumnya.
  */
 window.addEventListener('popstate', function (event) {
+    const indexKonfModal = document.getElementById("indexKonfModal");
+    if (indexKonfModal && !indexKonfModal.classList.contains("hidden")) {
+        closeIndexKonfModal();
+        return;
+    }
+
     const ktjModal = document.getElementById("ktjModal");
     if (ktjModal && !ktjModal.classList.contains("hidden")) {
         tutupKTJ(true); 
@@ -738,6 +744,7 @@ async function handleLoginForAction(e) {
             localStorage.setItem("user_gereja", JSON.stringify(result.user));
             updateAuthNavText(); 
             window.currentUser = result.user;
+            if (typeof checkSekretariatDutyBalloon === 'function') checkSekretariatDutyBalloon();
             
             if (typeof window.pendingAuthAction === 'function') {
                 window.pendingAuthAction();
@@ -773,6 +780,9 @@ function switchTab(tab, isBack = false, isReplace = false) {
         setTimeout(() => {
             if (typeof checkYouTubeLiveStatusAutomatically === 'function') {
                 checkYouTubeLiveStatusAutomatically();
+            }
+            if (typeof checkSekretariatDutyBalloon === 'function') {
+                checkSekretariatDutyBalloon();
             }
         }, 300);
     } else if (tab === 'notifikasi') {
@@ -844,7 +854,10 @@ function switchTab(tab, isBack = false, isReplace = false) {
                 <div class="pt-2 space-y-2">
                     <h3 class="font-bold text-xs text-purple-400 uppercase tracking-wider">Media & Pustaka Jemaat</h3>
                     <div class="grid grid-cols-3 landscape:sm:grid-cols-6 gap-3">
-                        <div onclick="openCategoriesMenu()" class="bg-slate-900 border border-amber-200/40 rounded-xl p-2.5 text-center cursor-pointer hover:border-amber-400 transition duration-500 animate-card-hover">
+                        <div onclick="openCategoriesMenu()" class="relative bg-slate-900 border border-amber-200/40 rounded-xl p-2.5 text-center cursor-pointer hover:border-amber-400 transition duration-500 animate-card-hover">
+                            <div id="sekretariat-duty-balloon" class="hidden absolute -top-3 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap bg-gradient-to-r from-amber-500 to-orange-600 text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-[0_4px_12px_rgba(245,158,11,0.65)] border border-amber-200 animate-bounce pointer-events-none">
+                                🔔 <span id="sekretariat-balloon-text">Ada Tugas!</span>
+                            </div>
                             <div class="h-16 bg-amber-500/10 rounded-lg flex items-center justify-center text-2xl mb-2">📝</div>
                             <span class="text-xs font-semibold text-slate-200">Sekretariat</span>
                         </div>
@@ -1247,6 +1260,7 @@ async function openDutyRoster(isBack = false) {
         const container = document.getElementById("dutyContainer");
         const banner = document.getElementById("myDutyBanner");
         const duties = result.data || [];
+        window.indexActiveRoster = duties;
         
         if (duties.length === 0) {
             container.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">Belum ada jadwal pelayanan diterbitkan.</p>`;
@@ -1280,9 +1294,53 @@ async function openDutyRoster(isBack = false) {
             updateDiv.classList.remove("hidden");
         }
 
+        const currentUserObj = window.currentUser || JSON.parse(localStorage.getItem("user_gereja") || "null");
+
         container.innerHTML = Object.values(groupedRoster).map(event => {
             const dateObj = new Date(event.tanggal);
             const formatTgl = !isNaN(dateObj) ? dateObj.toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }) : event.tanggal;
+
+            const myMatchedDuties = currentUserObj && currentUserObj.nama_lengkap
+                ? duties.filter(d =>
+                    d.tanggal === event.tanggal &&
+                    d.jenis_ibadah === event.jenis_ibadah &&
+                    (d.nama_petugas || "").toLowerCase().includes(currentUserObj.nama_lengkap.toLowerCase()) &&
+                    !(d.nama_petugas || "").toLowerCase().includes(`@${currentUserObj.nama_lengkap.toLowerCase()}`)
+                  )
+                : [];
+
+            let myConfirmationBoxHtml = "";
+            if (myMatchedDuties.length > 0) {
+                myConfirmationBoxHtml = `
+                    <div class="mt-4 pt-3 border-t border-slate-800 space-y-2">
+                        <p class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-user-check"></i> Konfirmasi Kehadiran Anda
+                        </p>
+                        ${myMatchedDuties.map(task => {
+                            const isReady = canConfirmAttendanceNow(task.tanggal, task.waktu);
+                            const encodedTask = encodeURIComponent(JSON.stringify(task));
+                            const btnClass = isReady
+                                ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                                : "bg-amber-500/90 hover:bg-amber-600 text-slate-950";
+                            const btnLabel = isReady
+                                ? "✅ Konfirmasi Kehadiran"
+                                : "🔁 Ajukan Batal / Tukar (Menunggu Waktu Hadir)";
+
+                            return `
+                                <div class="bg-slate-950/90 border border-emerald-500/30 rounded-xl p-2.5 flex flex-col gap-1.5">
+                                    <div class="flex justify-between items-center text-[11px]">
+                                        <span class="font-bold text-white">${task.kategori_tugas}</span>
+                                        <span class="text-[10px] text-slate-400">${task.waktu || "-"}</span>
+                                    </div>
+                                    <button type="button" onclick="openIndexKonfModal('${encodedTask}', ${isReady})" class="w-full ${btnClass} font-bold py-2 px-3 rounded-lg text-[11px] transition shadow-sm flex items-center justify-center gap-1.5">
+                                        ${btnLabel}
+                                    </button>
+                                </div>
+                            `;
+                        }).join("")}
+                    </div>
+                `;
+            }
 
             return `
                 <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl shadow-sm animate-card-hover">
@@ -1311,6 +1369,7 @@ async function openDutyRoster(isBack = false) {
                             `;
                         }).join('')}
                     </div>
+                    ${myConfirmationBoxHtml}
                 </div>
             `;
         }).join('');
@@ -3955,5 +4014,238 @@ async function checkYouTubeLiveStatusAutomatically() {
         }
     } catch (err) {
         console.log("Gagal mendeteksi status live YouTube secara otomatis", err);
+    }
+}
+
+// =========================================================================
+// FITUR BALOON NOTIFIKASI SEKRETARIAT & KONFIRMASI KEHADIRAN ROSTER
+// =========================================================================
+
+window.indexActiveRoster = window.indexActiveRoster || [];
+window.indexSelectedRosterItem = null;
+
+function parseRosterDateTime(tanggalStr, waktuStr) {
+    if (!tanggalStr) return null;
+    let baseDate = new Date(tanggalStr);
+    if (isNaN(baseDate.getTime())) {
+        const parts = String(tanggalStr).split(/[/-]/);
+        if (parts.length === 3) {
+            baseDate = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+        }
+    }
+    if (isNaN(baseDate.getTime())) return null;
+
+    const result = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), 0, 0, 0);
+    if (waktuStr) {
+        const match = String(waktuStr).match(/(\d{1,2})[:.](\d{2})/);
+        if (match) {
+            result.setHours(parseInt(match[1], 10), parseInt(match[2], 10), 0, 0);
+        }
+    }
+    return result;
+}
+
+/**
+ * Mengecek apakah user/petugas memiliki jadwal tugas atau permintaan tukar,
+ * lalu menampilkan baloon notifikasi melayang di menu Sekretariat saat aplikasi dibuka.
+ */
+async function checkSekretariatDutyBalloon() {
+    const balloon = document.getElementById("sekretariat-duty-balloon");
+    const textEl = document.getElementById("sekretariat-balloon-text");
+    if (!balloon || !textEl) return;
+
+    let user = window.currentUser;
+    if (!user) {
+        try {
+            const saved = localStorage.getItem("user_gereja");
+            if (saved) user = JSON.parse(saved);
+        } catch (e) {}
+    }
+    if (!user || !user.nama_lengkap) {
+        balloon.classList.add("hidden");
+        return;
+    }
+
+    try {
+        let duties = window.indexActiveRoster;
+        if (!duties || duties.length === 0) {
+            const response = await fetch(`${SCRIPT_URL}?action=getDutyRoster`);
+            const result = await response.json();
+            duties = (result && result.status === "success" && Array.isArray(result.data)) ? result.data : [];
+            window.indexActiveRoster = duties;
+        }
+
+        const myName = user.nama_lengkap.toLowerCase().trim();
+        const myDuties = duties.filter(d => {
+            const namaPetugas = (d.nama_petugas || "").toLowerCase();
+            return namaPetugas.includes(myName) && !namaPetugas.includes(`@${myName}`);
+        });
+        const swapRequests = duties.filter(d =>
+            (d.nama_petugas || "").toLowerCase().includes(`@${myName}`)
+        );
+
+        const totalAlerts = myDuties.length + swapRequests.length;
+        if (totalAlerts > 0) {
+            textEl.innerText = swapRequests.length > 0
+                ? `Ada ${totalAlerts} Info Tugas / Ganti!`
+                : `${myDuties.length} Jadwal Tugas Anda!`;
+            balloon.classList.remove("hidden");
+        } else {
+            balloon.classList.add("hidden");
+        }
+    } catch (err) {
+        console.log("Gagal mengecek baloon notifikasi Sekretariat:", err);
+    }
+}
+
+/**
+ * Menentukan apakah konfirmasi kehadiran ('Hadir') boleh dibuka.
+ * Terbuka mulai 30 menit sebelum jam mulai hingga 60 menit setelah jam mulai kebaktian/acara.
+ */
+function canConfirmAttendanceNow(tanggalStr, waktuStr) {
+    const eventTime = parseRosterDateTime(tanggalStr, waktuStr);
+    if (!eventTime) return false;
+
+    const now = new Date();
+    const openWindowMs = eventTime.getTime() - (30 * 60 * 1000);
+    const closeWindowMs = eventTime.getTime() + (60 * 60 * 1000);
+
+    return now.getTime() >= openWindowMs && now.getTime() <= closeWindowMs;
+}
+
+function openIndexKonfModal(rosterIdEncoded, isReadyForHadir) {
+    const rosterItem = JSON.parse(decodeURIComponent(rosterIdEncoded));
+    window.indexSelectedRosterItem = rosterItem;
+
+    document.getElementById("indexKonfIdTugas").value = rosterItem.id || "";
+    document.getElementById("indexKonfTaskInfo").innerHTML = `
+        <div class="font-bold text-purple-300">${rosterItem.jenis_ibadah || "-"}</div>
+        <div>📅 ${rosterItem.tanggal || "-"} • ⏰ ${rosterItem.waktu || "-"}</div>
+        <div>📌 Tugas: <b class="text-white">${rosterItem.kategori_tugas || "-"}</b></div>
+    `;
+
+    const optHadir = document.getElementById("indexOptHadir");
+    const infoWaktu = document.getElementById("indexInfoWaktuKonf");
+    const statusSelect = document.getElementById("indexKonfStatus");
+
+    if (isReadyForHadir) {
+        optHadir.disabled = false;
+        optHadir.text = "Sedia / Hadir";
+        infoWaktu.classList.add("hidden");
+    } else {
+        optHadir.disabled = true;
+        optHadir.text = "Sedia / Hadir (Belum waktunya)";
+        infoWaktu.classList.remove("hidden");
+        if (statusSelect.value === "Hadir") statusSelect.value = "";
+    }
+
+    toggleIndexTukarForm();
+
+    const modal = document.getElementById("indexKonfModal");
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+}
+
+function closeIndexKonfModal() {
+    const modal = document.getElementById("indexKonfModal");
+    if (!modal) return;
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+    document.getElementById("indexKonfStatus").value = "";
+    document.getElementById("indexKonfKeterangan").value = "";
+    toggleIndexTukarForm();
+}
+
+function toggleIndexTukarForm() {
+    const val = document.getElementById("indexKonfStatus").value;
+    const area = document.getElementById("indexAreaTukar");
+    const inputKet = document.getElementById("indexKonfKeterangan");
+
+    if (val === "Tukar Jadwal" || val === "Tidak Hadir") {
+        area.classList.remove("hidden");
+        inputKet.required = true;
+        populateIndexPenggantiDropdown();
+    } else {
+        area.classList.add("hidden");
+        inputKet.required = false;
+    }
+}
+
+function populateIndexPenggantiDropdown() {
+    const select = document.getElementById("indexKonfPengganti");
+    const user = window.currentUser || JSON.parse(localStorage.getItem("user_gereja") || "{}");
+    const myName = (user.nama_lengkap || "").toLowerCase();
+
+    const allNames = [];
+    (window.indexActiveRoster || []).forEach(r => {
+        if (r.nama_petugas) {
+            r.nama_petugas.split(",").forEach(n => {
+                const cleanName = n.replace(/\(.*\)/g, "").replace(/^@/, "").trim();
+                if (cleanName && cleanName.toLowerCase() !== myName && !allNames.includes(cleanName)) {
+                    allNames.push(cleanName);
+                }
+            });
+        }
+    });
+    allNames.sort();
+
+    let html = '<option value="">-- Kosongkan jika belum ada --</option>';
+    allNames.forEach(name => {
+        html += `<option value="${name}">${name}</option>`;
+    });
+    select.innerHTML = html;
+}
+
+async function submitIndexKonfirmasi(e) {
+    e.preventDefault();
+    const btn = document.getElementById("btnIndexSubmitKonf");
+    const origText = btn.innerHTML;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Memproses...`;
+    btn.disabled = true;
+
+    try {
+        const user = window.currentUser || JSON.parse(localStorage.getItem("user_gereja") || "{}");
+        const myName = user.nama_lengkap || "";
+        const item = window.indexSelectedRosterItem;
+        const status = document.getElementById("indexKonfStatus").value;
+        const pengganti = document.getElementById("indexKonfPengganti").value;
+        const keterangan = document.getElementById("indexKonfKeterangan").value.trim();
+
+        let detailStatus = status;
+        if (status === "Tukar Jadwal" || status === "Tidak Hadir") {
+            if (pengganti) detailStatus += ` diganti @${pengganti}`;
+            if (keterangan) detailStatus += ` - ${keterangan}`;
+        }
+
+        const catatanTambahan = status === "Hadir" ? " (Hadir)" : ` (${detailStatus})`;
+        const currentFullString = item.nama_petugas || "";
+        const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const nameRegex = new RegExp(escapeRegex(myName) + "\\s*(?:\\(.*?\\))?", "gi");
+
+        let namaUpdate = currentFullString.replace(nameRegex, myName + catatanTambahan);
+        if (namaUpdate === currentFullString && !currentFullString.toLowerCase().includes(myName.toLowerCase())) {
+            namaUpdate = currentFullString ? `${currentFullString}, ${myName}${catatanTambahan}` : `${myName}${catatanTambahan}`;
+        }
+
+        const payload = {
+            action: "updateRoster",
+            roster_id: item.id,
+            nama_petugas: namaUpdate
+        };
+
+        await fetch(SCRIPT_URL, {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+
+        closeIndexKonfModal();
+        showToast("Status kehadiran Anda berhasil diperbarui!");
+        window.indexActiveRoster = [];
+        await openDutyRoster(true);
+    } catch (err) {
+        showToast("Gagal mengirim konfirmasi kehadiran.", "error");
+    } finally {
+        btn.innerHTML = origText;
+        btn.disabled = false;
     }
 }
