@@ -1042,21 +1042,44 @@
                     : ["addEvent"];
                 let result = null;
                 let lastUnknownMsg = "";
+                let networkErr = null;
 
                 for (const act of candidates) {
-                    const res = await fetch(SCRIPT_URL, {
-                        method: "POST",
-                        body: JSON.stringify({ ...basePayload, action: act, is_edit: isEdit })
-                    });
-                    const parsed = await parseGasResponse(res);
-                    const msg = String(parsed && parsed.message ? parsed.message : "");
+                    try {
+                        const res = await fetch(SCRIPT_URL, {
+                            method: "POST",
+                            headers: { "Content-Type": "text/plain;charset=utf-8" },
+                            body: JSON.stringify({ ...basePayload, action: act, is_edit: isEdit })
+                        });
+                        const parsed = await parseGasResponse(res);
+                        const msg = String(parsed && parsed.message ? parsed.message : "");
 
-                    if (/unknown action/i.test(msg)) {
-                        lastUnknownMsg = msg;
-                        continue;
+                        if (/unknown action/i.test(msg)) {
+                            lastUnknownMsg = msg;
+                            continue;
+                        }
+                        result = parsed;
+                        networkErr = null;
+                        break;
+                    } catch (fetchErr) {
+                        networkErr = fetchErr;
                     }
-                    result = parsed;
-                    break;
+                }
+
+                if (!result && networkErr) {
+                    await fetchEventsForAdmin();
+                    const updatedMatch = (window.eventsCacheList || []).find(ev =>
+                        (editId && String(ev.id) === String(editId)) ||
+                        (ev.nama_kegiatan === namaKegiatan && (!tanggal || String(ev.tanggal).indexOf(tanggal) === 0))
+                    );
+                    if (updatedMatch) {
+                        alert(isEdit ? "Agenda kegiatan berhasil diperbarui!" : "Agenda kegiatan berhasil disimpan!");
+                        resetEventForm();
+                        return;
+                    }
+                    throw new Error(
+                        "Koneksi ke Google Apps Script gagal (Failed to fetch). Pastikan deployment Web App GAS sudah disetel ke 'Anyone' (Siapa saja) dan versi terbaru sudah di-deploy."
+                    );
                 }
 
                 if (!result) {
