@@ -3947,11 +3947,12 @@ function startGuidedWalkthrough(onComplete) {
 }
 
 /**
- * Menyimpan pilihan mode tampilan (app atau lite) secara manual untuk sesi/perangkat ini.
+ * Menyimpan pilihan mode tampilan ('mobile'/'app' atau 'desktop'/'lite') secara manual untuk sesi/perangkat ini.
  */
 function setManualViewMode(mode, targetUrl) {
-    sessionStorage.setItem("gmit_manual_view_mode", mode);
-    if (mode === "lite") {
+    const normalizedMode = (mode === "desktop" || mode === "lite") ? "desktop" : "mobile";
+    sessionStorage.setItem("gmit_manual_view_mode", normalizedMode);
+    if (normalizedMode === "desktop") {
         localStorage.setItem("gmit_lite_mode", "true");
     } else {
         localStorage.removeItem("gmit_lite_mode");
@@ -3959,19 +3960,6 @@ function setManualViewMode(mode, targetUrl) {
     if (targetUrl) {
         window.location.href = targetUrl;
     }
-    /**
- * Menyimpan pilihan mode tampilan ('mobile' atau 'desktop') untuk sesi aktif.
- */
-function setManualViewMode(mode, targetUrl) {
-    const normalizedMode = (mode === "desktop" || mode === "lite") ? "desktop" : "mobile";
-    sessionStorage.setItem("gmit_manual_view_mode", normalizedMode);
-    if (normalizedMode === "mobile") {
-        localStorage.removeItem("gmit_lite_mode");
-    }
-    if (targetUrl) {
-        window.location.href = targetUrl;
-    }
-}
 }
 /**
  * Mengecek apakah channel YouTube sedang siaran langsung secara otomatis
