@@ -381,6 +381,12 @@ function setTheme(theme, isInitialLoad = false) {
     const body = document.getElementById("appBody");
     const bannerContainer = document.getElementById("seasonalBannerContainer");
     
+    // Bersihkan style override dan elemen ornamen tema sebelumnya agar tidak menumpuk/nyangkut
+    const oldStyleOverride = document.getElementById("dynamicThemeOverride");
+    if (oldStyleOverride) oldStyleOverride.remove();
+
+    app.querySelectorAll("#ornamenIdCard").forEach(el => el.remove());
+
     // BERSIHKAN SEMUA EFEK BACKGROUND SVG SEBELUMNYA
     body.style.backgroundImage = "none";
     body.style.backgroundColor = ""; 
@@ -408,7 +414,11 @@ function setTheme(theme, isInitialLoad = false) {
 
     let cssRules = "";
 
-    if (theme === 'emerald') {
+    if (theme === 'slate') {
+        app.className = `${baseAppClass} bg-slate-950 text-slate-100`;
+        body.className = "bg-slate-900 text-slate-100 font-sans antialiased min-h-screen flex flex-col items-center justify-start m-0 p-0 overflow-x-hidden";
+        if(bannerContainer) bannerContainer.innerHTML = '';
+    } else if (theme === 'emerald') {
         app.className = `${baseAppClass} bg-emerald-800 text-emerald-50`;
         body.className = "bg-emerald-950 text-emerald-50 font-sans antialiased min-h-screen flex flex-col items-center justify-center m-0 p-0 overflow-x-hidden";
         if(bannerContainer) bannerContainer.innerHTML = '';
@@ -530,6 +540,9 @@ function setTheme(theme, isInitialLoad = false) {
         style.innerHTML = cssRules;
         document.head.appendChild(style);
     }
+
+    const themeDropdown = document.getElementById('themeSelector');
+    if (themeDropdown) themeDropdown.value = theme;
 
     localStorage.setItem('gmit_selected_theme', theme);
     toggleSidebar(false);
