@@ -1247,7 +1247,7 @@ function openSuratSubMenu(isBack = false) {
 async function openDutyRoster(isBack = false) {
     if (!isBack) pushNavState('openDutyRoster');
     const main = document.querySelector("main");
-    document.getElementById("headerTitle").innerText = "Jadwal Pelayanan";
+    document.getElementById("headerTitle").innerText = "Jadwal Petugas Pelayanan";
     triggerPageTransition();
 
     main.innerHTML = `
