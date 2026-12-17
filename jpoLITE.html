@@ -745,12 +745,16 @@
             }
             
             let html = '';
-            activeGallery.forEach(g => {
+            activeGallery.forEach((g, idx) => {
+                const safeTitle = String(g.title || 'Foto Galeri').replace(/"/g, '&quot;');
                 html += `
-                    <div class="group relative overflow-hidden rounded-xl bg-slate-800 shrink-0 w-64 md:w-80 aspect-[4/3] snap-center shadow-lg border border-slate-700">
-                        <img src="${g.url}" alt="${g.title}" class="w-full h-full object-cover transform group-hover:scale-110 transition duration-500" onerror="this.src='https://placehold.co/600x450/1e293b/94a3b8?text=Foto+Galeri'">
+                    <div onclick="openGalleryPreview(${idx})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openGalleryPreview(${idx});}" aria-label="Lihat foto ${safeTitle}" class="group relative overflow-hidden rounded-xl bg-slate-800 shrink-0 w-64 md:w-80 aspect-[4/3] snap-center shadow-lg border border-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-church-400">
+                        <img src="${g.url}" alt="${safeTitle}" class="w-full h-full object-cover transform group-hover:scale-110 transition duration-500" onerror="this.src='https://placehold.co/600x450/1e293b/94a3b8?text=Foto+Galeri'">
+                        <div class="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 backdrop-blur-sm">
+                            <i class="fa-solid fa-expand text-xs"></i>
+                        </div>
                         <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-4">
-                            <p class="font-bold text-sm">${g.title}</p>
+                            <p class="font-bold text-sm text-white">${g.title || 'Foto Galeri'}</p>
                         </div>
                     </div>
                 `;
@@ -805,6 +809,69 @@
         };
 
         window.addEventListener('resize', updateGalleryNavButtons);
+
+        let currentGalleryPreviewIndex = 0;
+
+        window.openGalleryPreview = function(index) {
+            if (!Array.isArray(activeGallery) || activeGallery.length === 0) return;
+            currentGalleryPreviewIndex = Math.max(0, Math.min(index, activeGallery.length - 1));
+            updateGalleryPreviewContent();
+
+            const modal = document.getElementById('galleryPreviewModal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                document.body.style.overflow = 'hidden';
+            }
+        };
+
+        window.closeGalleryPreview = function() {
+            const modal = document.getElementById('galleryPreviewModal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                document.body.style.overflow = '';
+            }
+        };
+
+        window.navigateGalleryPreview = function(direction) {
+            if (!Array.isArray(activeGallery) || activeGallery.length <= 1) return;
+            currentGalleryPreviewIndex = (currentGalleryPreviewIndex + direction + activeGallery.length) % activeGallery.length;
+            updateGalleryPreviewContent();
+        };
+
+        function updateGalleryPreviewContent() {
+            const item = activeGallery[currentGalleryPreviewIndex];
+            if (!item) return;
+
+            const img = document.getElementById('galleryPreviewImage');
+            const title = document.getElementById('galleryPreviewTitle');
+            const counter = document.getElementById('galleryPreviewCounter');
+            const openLink = document.getElementById('galleryPreviewOpenLink');
+            const prevBtn = document.getElementById('galleryModalPrevBtn');
+            const nextBtn = document.getElementById('galleryModalNextBtn');
+
+            if (img) {
+                img.src = item.url || '';
+                img.alt = item.title || 'Foto Galeri';
+            }
+            if (title) title.innerText = item.title || 'Foto Galeri';
+            if (counter) counter.innerText = `Foto ${currentGalleryPreviewIndex + 1} dari ${activeGallery.length}`;
+            if (openLink) openLink.href = item.url || '#';
+
+            const showNav = activeGallery.length > 1;
+            if (prevBtn) prevBtn.classList.toggle('sm:flex', showNav);
+            if (nextBtn) nextBtn.classList.toggle('sm:flex', showNav);
+        }
+
+        document.addEventListener('keydown', function(e) {
+            const modal = document.getElementById('galleryPreviewModal');
+            if (!modal || modal.classList.contains('hidden')) return;
+            if (e.key === 'Escape') closeGalleryPreview();
+            if (e.key === 'ArrowLeft') navigateGalleryPreview(-1);
+            if (e.key === 'ArrowRight') navigateGalleryPreview(1);
+        });
+
         window.handleRegistration = async function(e) {
             e.preventDefault();
             const btn = document.getElementById('btnSubmitReg');
@@ -880,5 +947,48 @@
             return result;
         }
     </script>
+
+    <!-- Gallery Photo Preview Popup (Lightbox) -->
+    <div id="galleryPreviewModal" onclick="if(event.target===this) closeGalleryPreview()" class="fixed inset-0 z-[100] hidden items-center justify-center bg-black/90 backdrop-blur-sm p-4 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="galleryPreviewTitle">
+        <!-- Close Button -->
+        <button type="button" onclick="closeGalleryPreview()" aria-label="Tutup preview foto" class="absolute top-4 right-4 z-20 w-10 h-10 rounded-full bg-slate-800/80 hover:bg-rose-600 text-white flex items-center justify-center border border-slate-600 transition cursor-pointer">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+
+        <!-- Prev Button -->
+        <button type="button" id="galleryModalPrevBtn" onclick="navigateGalleryPreview(-1)" aria-label="Foto sebelumnya" class="hidden sm:flex items-center justify-center w-11 h-11 rounded-full bg-slate-800/80 hover:bg-church-600 text-white border border-slate-600 transition absolute left-4 top-1/2 -translate-y-1/2 z-20 cursor-pointer">
+            <i class="fa-solid fa-chevron-left"></i>
+        </button>
+
+        <!-- Image Container -->
+        <div class="relative max-w-5xl w-full flex flex-col items-center justify-center">
+            <div class="relative w-full flex items-center justify-center bg-slate-950/60 rounded-2xl overflow-hidden border border-slate-700/80 shadow-2xl">
+                <img id="galleryPreviewImage" src="" alt="Preview Foto Galeri" class="max-h-[75vh] w-auto max-w-full object-contain select-none" onerror="this.src='https://placehold.co/800x600/1e293b/94a3b8?text=Foto+Tidak+Tersedia'">
+            </div>
+            <div class="mt-4 w-full flex flex-wrap items-center justify-between gap-3 px-1">
+                <div>
+                    <h3 id="galleryPreviewTitle" class="text-white font-bold text-base sm:text-lg"></h3>
+                    <p id="galleryPreviewCounter" class="text-slate-400 text-xs mt-0.5"></p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="navigateGalleryPreview(-1)" aria-label="Foto sebelumnya" class="sm:hidden px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs border border-slate-600">
+                        <i class="fa-solid fa-chevron-left"></i>
+                    </button>
+                    <button type="button" onclick="navigateGalleryPreview(1)" aria-label="Foto berikutnya" class="sm:hidden px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs border border-slate-600">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                    <a id="galleryPreviewOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-lg bg-church-600 hover:bg-church-500 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Asli
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Next Button -->
+        <button type="button" id="galleryModalNextBtn" onclick="navigateGalleryPreview(1)" aria-label="Foto berikutnya" class="hidden sm:flex items-center justify-center w-11 h-11 rounded-full bg-slate-800/80 hover:bg-church-600 text-white border border-slate-600 transition absolute right-4 top-1/2 -translate-y-1/2 z-20 cursor-pointer">
+            <i class="fa-solid fa-chevron-right"></i>
+        </button>
+    </div>
+
 </body>
 </html>
