@@ -1184,7 +1184,7 @@ function openCategoriesMenu(isBack = false) {
                         📋
                     </div>
                     <div>
-                        <h4 class="text-sm font-bold text-white mb-1">Jadwal Pelayanan</h4>
+                        <h4 class="text-sm font-bold text-white mb-1">Jadwal Petugas Pelayanan</h4>
                         <p class="text-[10px] text-slate-400">Cek jadwal tugas Presbiter, Kantoria, Organis, dan lainnya.</p>
                     </div>
                 </div>
