@@ -866,13 +866,16 @@ function switchTab(tab, isBack = false, isReplace = false) {
 
                 <div class="pt-2 space-y-2">
                     <h3 class="font-bold text-xs text-purple-400 uppercase tracking-wider">Media & Pustaka Jemaat</h3>
-                    <div class="grid grid-cols-3 landscape:sm:grid-cols-6 gap-3">
-                        <div onclick="openCategoriesMenu()" class="relative bg-slate-900 border border-amber-200/40 rounded-xl p-2.5 text-center cursor-pointer hover:border-amber-400 transition duration-500 animate-card-hover">
-                            <div id="sekretariat-duty-balloon" class="hidden absolute -top-3 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap bg-gradient-to-r from-amber-500 to-orange-600 text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-[0_4px_12px_rgba(245,158,11,0.65)] border border-amber-200 animate-bounce pointer-events-none">
+                    <div class="grid grid-cols-3 landscape:sm:grid-cols-6 gap-3 pt-2">
+                        <div id="sekretariat-card" onclick="openCategoriesMenu()" class="relative bg-slate-900 border border-amber-200/40 rounded-xl p-2.5 text-center cursor-pointer hover:border-amber-400 transition duration-500 animate-card-hover">
+                            <div class="sekretariat-orbit-ring" aria-hidden="true"></div>
+                            <div id="sekretariat-duty-balloon" class="hidden absolute -top-3.5 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap bg-gradient-to-r from-amber-500 to-orange-600 text-white text-[8.5px] font-bold px-2 py-0.5 rounded-full shadow-[0_4px_12px_rgba(245,158,11,0.65)] border border-amber-200 animate-bounce pointer-events-none">
                                 🔔 <span id="sekretariat-balloon-text">Ada Tugas!</span>
                             </div>
-                            <div class="h-16 bg-amber-500/10 rounded-lg flex items-center justify-center text-2xl mb-2">📝</div>
-                            <span class="text-xs font-semibold text-slate-200">Sekretariat</span>
+                            <div class="sekretariat-card-content">
+                                <div class="h-16 bg-amber-500/10 rounded-lg flex items-center justify-center text-2xl mb-2">📝</div>
+                                <span class="text-xs font-semibold text-slate-200">Sekretariat</span>
+                            </div>
                         </div>
                         <div onclick="openVideosMenu()" class="bg-slate-900 border border-sky-200/40 rounded-xl p-2.5 text-center cursor-pointer hover:border-sky-400 transition duration-500 animate-card-hover">
                             <div class="h-16 bg-sky-500/10 rounded-lg flex items-center justify-center text-2xl mb-2">▶️</div>
@@ -4017,54 +4020,7 @@ async function checkYouTubeLiveStatusAutomatically() {
         console.log("Gagal mendeteksi status live YouTube secara otomatis", err);
     }
 }
-(function ensureSekretariatOrbitStyle() {
-    if (document.getElementById("sekretariatOrbitStyle")) return;
-    const style = document.createElement("style");
-    style.id = "sekretariatOrbitStyle";
-    style.textContent = `
-        @keyframes sekretariatBorderSpin {
-            0% { transform: translate(-50%, -50%) rotate(0deg); }
-            100% { transform: translate(-50%, -50%) rotate(360deg); }
-        }
-        #sekretariat-card.is-duty-active .sekretariat-orbit-ring {
-            display: block;
-        }
-        .sekretariat-orbit-ring::before {
-            content: "";
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 240%;
-            height: 240%;
-            background: conic-gradient(
-                from 0deg,
-                transparent 0deg,
-                transparent 230deg,
-                rgba(251, 191, 36, 0.35) 275deg,
-                #f59e0b 320deg,
-                #fef08a 348deg,
-                #fb7185 360deg
-            );
-            animation: sekretariatBorderSpin 2.6s linear infinite;
-        }
-    `;
-    document.head.appendChild(style);
-})();
 
-function setSekretariatDutyAlert(isActive, labelText = "Ada Tugas!") {
-    const card = document.getElementById("sekretariat-card");
-    const balloon = document.getElementById("sekretariat-duty-balloon");
-    const textEl = document.getElementById("sekretariat-balloon-text");
-
-    if (textEl && labelText) textEl.innerText = labelText;
-
-    if (card) {
-        card.classList.toggle("is-duty-active", Boolean(isActive));
-    }
-    if (balloon) {
-        balloon.classList.toggle("hidden", !isActive);
-    }
-}
 // =========================================================================
 // FITUR BALOON NOTIFIKASI SEKRETARIAT & KONFIRMASI KEHADIRAN ROSTER
 // =========================================================================
@@ -4097,6 +4053,17 @@ function parseRosterDateTime(tanggalStr, waktuStr) {
  * Mengecek apakah user/petugas memiliki jadwal tugas atau permintaan tukar,
  * lalu menampilkan baloon notifikasi melayang di menu Sekretariat saat aplikasi dibuka.
  */
+
+function setSekretariatDutyAlert(isActive, labelText = "Ada Tugas!") {
+    const card = document.getElementById("sekretariat-card");
+    const balloon = document.getElementById("sekretariat-duty-balloon");
+    const textEl = document.getElementById("sekretariat-balloon-text");
+
+    if (textEl && labelText) textEl.innerText = labelText;
+    if (card) card.classList.toggle("is-duty-active", Boolean(isActive));
+    if (balloon) balloon.classList.toggle("hidden", !isActive);
+}
+
 async function checkSekretariatDutyBalloon() {
     const balloon = document.getElementById("sekretariat-duty-balloon");
     const textEl = document.getElementById("sekretariat-balloon-text");
@@ -4110,7 +4077,7 @@ async function checkSekretariatDutyBalloon() {
         } catch (e) {}
     }
     if (!user || !user.nama_lengkap) {
-        balloon.classList.add("hidden");
+        setSekretariatDutyAlert(false);
         return;
     }
 
@@ -4135,13 +4102,14 @@ async function checkSekretariatDutyBalloon() {
         const totalAlerts = myDuties.length + swapRequests.length;
         if (totalAlerts > 0) {
             const label = swapRequests.length > 0
-                ? `${totalAlerts} Info Tugas / Ganti`
-                : `${myDuties.length} Jadwal Tugas`;
+                ? `${totalAlerts} Info Tugas / Ganti!`
+                : `${myDuties.length} Jadwal Tugas Anda!`;
             setSekretariatDutyAlert(true, label);
         } else {
             setSekretariatDutyAlert(false);
         }
     } catch (err) {
+        setSekretariatDutyAlert(false);
         console.log("Gagal mengecek baloon notifikasi Sekretariat:", err);
     }
 }
