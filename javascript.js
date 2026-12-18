@@ -4169,6 +4169,14 @@ function closeIndexKonfModal() {
     modal.classList.remove("flex");
     document.getElementById("indexKonfStatus").value = "";
     document.getElementById("indexKonfKeterangan").value = "";
+    const toggleAll = document.getElementById("indexToggleAllCategories");
+    if (toggleAll) toggleAll.checked = false;
+    const manualInput = document.getElementById("indexKonfPenggantiManual");
+    if (manualInput) {
+        manualInput.value = "";
+        manualInput.classList.add("hidden");
+        manualInput.required = false;
+    }
     toggleIndexTukarForm();
 }
 
@@ -4187,29 +4195,98 @@ function toggleIndexTukarForm() {
     }
 }
 
-function populateIndexPenggantiDropdown() {
+window.replacementCandidatesCache = window.replacementCandidatesCache || {};
+
+function toggleIndexPenggantiManual() {
     const select = document.getElementById("indexKonfPengganti");
+    const manualInput = document.getElementById("indexKonfPenggantiManual");
+    if (!select || !manualInput) return;
+
+    const isManual = select.value === "__MANUAL__";
+    manualInput.classList.toggle("hidden", !isManual);
+    manualInput.required = isManual;
+    if (!isManual) manualInput.value = "";
+}
+
+async function populateIndexPenggantiDropdown() {
+    const select = document.getElementById("indexKonfPengganti");
+    const toggleAll = document.getElementById("indexToggleAllCategories");
+    if (!select) return;
+
+    const showAll = toggleAll ? toggleAll.checked : false;
+    const item = window.indexSelectedRosterItem || {};
+    const kategoriTugas = (item.kategori_tugas || "").trim();
     const user = window.currentUser || JSON.parse(localStorage.getItem("user_gereja") || "{}");
-    const myName = (user.nama_lengkap || "").toLowerCase();
+    const myName = (user.nama_lengkap || "").trim();
 
-    const allNames = [];
-    (window.indexActiveRoster || []).forEach(r => {
-        if (r.nama_petugas) {
-            r.nama_petugas.split(",").forEach(n => {
-                const cleanName = n.replace(/\(.*\)/g, "").replace(/^@/, "").trim();
-                if (cleanName && cleanName.toLowerCase() !== myName && !allNames.includes(cleanName)) {
-                    allNames.push(cleanName);
-                }
-            });
+    select.innerHTML = `<option value="">Memuat daftar kandidat...</option>`;
+
+    const buildFallbackFromRoster = () => {
+        const myLower = myName.toLowerCase();
+        const names = [];
+        (window.indexActiveRoster || []).forEach(r => {
+            if (r.nama_petugas) {
+                r.nama_petugas.split(",").forEach(n => {
+                    const clean = n.replace(/\(.*\)/g, "").replace(/^@/, "").trim();
+                    if (clean && clean.toLowerCase() !== myLower && !names.includes(clean)) {
+                        names.push(clean);
+                    }
+                });
+            }
+        });
+        names.sort();
+        let html = '<option value="">-- Kosongkan jika belum ada --</option>';
+        html += names.map(name => `<option value="${name}">${name}</option>`).join("");
+        html += '<option value="__MANUAL__">➕ Lainnya (ketik nama manual)</option>';
+        select.innerHTML = html;
+        toggleIndexPenggantiManual();
+    };
+
+    try {
+        const cacheKey = `${kategoriTugas.toLowerCase()}|${myName.toLowerCase()}`;
+        let data = window.replacementCandidatesCache[cacheKey];
+
+        if (!data) {
+            const url = `${SCRIPT_URL}?action=getReplacementCandidates&kategori=${encodeURIComponent(kategoriTugas)}&exclude=${encodeURIComponent(myName)}`;
+            const res = await fetch(url);
+            const json = await res.json();
+            if (json && json.status === "success") {
+                data = json;
+                window.replacementCandidatesCache[cacheKey] = data;
+            }
         }
-    });
-    allNames.sort();
 
-    let html = '<option value="">-- Kosongkan jika belum ada --</option>';
-    allNames.forEach(name => {
-        html += `<option value="${name}">${name}</option>`;
-    });
-    select.innerHTML = html;
+        if (!data || (!data.recommended.length && !data.others.length)) {
+            buildFallbackFromRoster();
+            return;
+        }
+
+        let html = '<option value="">-- Kosongkan jika belum ada --</option>';
+
+        if (data.recommended.length > 0) {
+            html += `<optgroup label="⭐ Rekomendasi (${kategoriTugas || "Sesuai Tugas"})">`;
+            data.recommended.forEach(c => {
+                const roleBadge = c.roles && c.roles.length ? ` • ${c.roles.join(", ")}` : "";
+                html += `<option value="${c.nama}">${c.nama}${roleBadge}</option>`;
+            });
+            html += `</optgroup>`;
+        }
+
+        if (showAll && data.others.length > 0) {
+            html += `<optgroup label="🔁 Pelayan Lintas Kategori">`;
+            data.others.forEach(c => {
+                const roleBadge = c.roles && c.roles.length ? ` • ${c.roles.join(", ")}` : "";
+                html += `<option value="${c.nama}">${c.nama}${roleBadge}</option>`;
+            });
+            html += `</optgroup>`;
+        }
+
+        html += '<option value="__MANUAL__">➕ Lainnya (ketik nama manual)</option>';
+        select.innerHTML = html;
+        toggleIndexPenggantiManual();
+    } catch (err) {
+        buildFallbackFromRoster();
+    }
 }
 
 async function submitIndexKonfirmasi(e) {
@@ -4224,7 +4301,10 @@ async function submitIndexKonfirmasi(e) {
         const myName = user.nama_lengkap || "";
         const item = window.indexSelectedRosterItem;
         const status = document.getElementById("indexKonfStatus").value;
-        const pengganti = document.getElementById("indexKonfPengganti").value;
+        const rawPengganti = document.getElementById("indexKonfPengganti").value;
+        const pengganti = rawPengganti === "__MANUAL__"
+            ? document.getElementById("indexKonfPenggantiManual").value.trim()
+            : rawPengganti;
         const keterangan = document.getElementById("indexKonfKeterangan").value.trim();
 
         let detailStatus = status;
