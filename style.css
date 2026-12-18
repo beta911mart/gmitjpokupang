@@ -127,3 +127,125 @@ body.modern-theme .surface-card:hover {
     color: #ffffff !important;
     border-color: var(--accent) !important;
 }
+
+/* ==========================================================================
+   FUTURISTIC FIXED THEME: OBSIDIAN AURORA
+   ========================================================================== */
+:root {
+    --aurora-bg-deep: #050811;
+    --aurora-bg-elevated: #0c1324;
+    --aurora-surface: rgba(15, 23, 42, 0.78);
+    --aurora-surface-strong: #0d1526;
+    --aurora-border: rgba(56, 189, 248, 0.22);
+    --aurora-border-subtle: rgba(148, 163, 184, 0.14);
+    --aurora-text: #f1f5f9;
+    --aurora-muted: #94a3b8;
+    --aurora-cyan: #22d3ee;
+    --aurora-violet: #a855f7;
+    --aurora-glow: 0 0 24px rgba(34, 211, 238, 0.16), 0 12px 32px -12px rgba(2, 6, 23, 0.85);
+}
+
+body.modern-theme,
+body.modern-theme[data-theme],
+html[data-theme] body.modern-theme {
+    background-color: var(--aurora-bg-deep) !important;
+    background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(168, 85, 247, 0.18), transparent 60%),
+        radial-gradient(ellipse 60% 40% at 85% 15%, rgba(34, 211, 238, 0.14), transparent 55%),
+        linear-gradient(180deg, #050811 0%, #070d1b 55%, #040710 100%) !important;
+    background-attachment: fixed !important;
+    color: var(--aurora-text) !important;
+}
+
+body.modern-theme #app {
+    background: linear-gradient(180deg, rgba(10, 16, 31, 0.94) 0%, rgba(6, 10, 20, 0.97) 100%) !important;
+    border-left: 1px solid var(--aurora-border-subtle);
+    border-right: 1px solid var(--aurora-border-subtle);
+    box-shadow: 0 0 50px rgba(2, 6, 23, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+body.modern-theme header {
+    background: rgba(9, 15, 30, 0.82) !important;
+    backdrop-filter: blur(16px) saturate(140%) !important;
+    border-bottom: 1px solid var(--aurora-border) !important;
+    box-shadow: 0 8px 28px -8px rgba(2, 6, 23, 0.85) !important;
+}
+
+body.modern-theme #headerTitle {
+    letter-spacing: 0.03em;
+    background: linear-gradient(90deg, #f8fafc 0%, #67e8f9 65%, #c084fc 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+body.modern-theme #bottomNav {
+    background: rgba(8, 13, 26, 0.88) !important;
+    backdrop-filter: blur(16px) saturate(140%) !important;
+    border-top: 1px solid var(--aurora-border) !important;
+    box-shadow: 0 -10px 30px -10px rgba(2, 6, 23, 0.9) !important;
+}
+
+body.modern-theme #sidebarMenu {
+    background: linear-gradient(180deg, #090f1f 0%, #050811 100%) !important;
+    border-right: 1px solid var(--aurora-border) !important;
+    box-shadow: 12px 0 40px rgba(2, 6, 23, 0.9) !important;
+}
+
+body.modern-theme #sidebarMenu select,
+body.modern-theme #sidebarMenu button:not(.modern-theme-pill),
+body.modern-theme #sidebarMenu a {
+    border-color: var(--aurora-border-subtle) !important;
+}
+
+body.modern-theme #sidebarMenu select:focus,
+body.modern-theme #sidebarMenu button:hover {
+    border-color: var(--aurora-cyan) !important;
+}
+
+body.modern-theme #assistiveBall {
+    background: linear-gradient(135deg, rgba(34, 211, 238, 0.9), rgba(147, 51, 234, 0.92)) !important;
+    border-color: rgba(165, 243, 252, 0.65) !important;
+    box-shadow: 0 0 24px rgba(34, 211, 238, 0.4), 0 8px 24px rgba(15, 23, 42, 0.7) !important;
+}
+
+body.modern-theme #syncIndicator {
+    background: rgba(15, 23, 42, 0.75) !important;
+    border-color: rgba(34, 211, 238, 0.35) !important;
+}
+
+body.modern-theme .surface-card,
+body.modern-theme main .bg-slate-900,
+body.modern-theme main .bg-slate-800\/90,
+body.modern-theme main .bg-slate-800 {
+    background: var(--aurora-surface) !important;
+    border-color: var(--aurora-border-subtle) !important;
+    box-shadow: var(--aurora-glow) !important;
+    backdrop-filter: blur(10px);
+}
+
+body.modern-theme .surface-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--aurora-cyan) !important;
+}
+
+body.modern-theme .modern-theme-pill,
+body.modern-theme .modern-theme-pill.is-active {
+    background: linear-gradient(135deg, rgba(34, 211, 238, 0.22), rgba(168, 85, 247, 0.28)) !important;
+    color: #ecfeff !important;
+    border-color: rgba(34, 211, 238, 0.65) !important;
+    box-shadow: 0 0 14px rgba(34, 211, 238, 0.22);
+}
+
+body.modern-theme #hymnModal,
+body.modern-theme #ktjModal,
+body.modern-theme #indexKonfModal > div,
+body.modern-theme #pushNotifOverlay > div {
+    border-color: var(--aurora-border) !important;
+    box-shadow: 0 0 40px rgba(34, 211, 238, 0.14), 0 20px 50px rgba(2, 6, 23, 0.9) !important;
+}
+
+body.senior-mode.modern-theme header,
+body.senior-mode.modern-theme #bottomNav,
+body.senior-mode.modern-theme .surface-card {
+    backdrop-filter: none !important;
+}
