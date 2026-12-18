@@ -455,8 +455,15 @@
 
                 <div id="indexAreaTukar" class="hidden space-y-2.5 bg-slate-950 p-3 rounded-xl border border-slate-800">
                     <div>
-                        <label class="block text-xs font-bold text-slate-300 mb-1">Pilih Pengganti (Mention)</label>
-                        <select id="indexKonfPengganti" class="w-full rounded-xl border border-slate-700 px-3 py-2 text-xs focus:border-purple-500 outline-none bg-slate-900 text-white"></select>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-xs font-bold text-slate-300">Pilih Pengganti (Mention)</label>
+                            <label class="flex items-center gap-1.5 text-[10px] text-purple-300 cursor-pointer select-none">
+                                <input type="checkbox" id="indexToggleAllCategories" onchange="populateIndexPenggantiDropdown()" class="rounded border-slate-600 bg-slate-900 text-purple-500 focus:ring-0">
+                                <span>Semua kategori</span>
+                            </label>
+                        </div>
+                        <select id="indexKonfPengganti" onchange="toggleIndexPenggantiManual()" class="w-full rounded-xl border border-slate-700 px-3 py-2 text-xs focus:border-purple-500 outline-none bg-slate-900 text-white"></select>
+                        <input type="text" id="indexKonfPenggantiManual" placeholder="Ketik nama pengganti..." class="hidden mt-2 w-full rounded-xl border border-slate-700 px-3 py-2 text-xs focus:border-purple-500 outline-none bg-slate-900 text-white">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-300 mb-1">Keterangan / Alasan *</label>
