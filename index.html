@@ -67,6 +67,41 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
+    <!-- Modern Theme Token Init (Anti-Flicker) -->
+    <script>
+      (function initModernTheme() {
+        const KEY = "gmit_ui_theme";
+        const allowed = ["nordic", "sage", "midnight"];
+        const saved = localStorage.getItem(KEY);
+        const theme = allowed.includes(saved) ? saved : "nordic";
+
+        document.documentElement.dataset.theme = theme;
+
+        function syncThemeButtons(activeTheme) {
+          document.querySelectorAll(".modern-theme-pill").forEach((btn) => {
+            const isMatch = btn.dataset.themeChoice === activeTheme;
+            btn.classList.toggle("is-active", isMatch);
+            btn.setAttribute("aria-pressed", String(isMatch));
+          });
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+          document.body.classList.remove("church-theme-active");
+          document.body.classList.add("modern-theme");
+          syncThemeButtons(document.documentElement.dataset.theme || theme);
+        });
+
+        window.setGmitTheme = function (nextTheme) {
+          const target = allowed.includes(nextTheme) ? nextTheme : "nordic";
+          document.documentElement.dataset.theme = target;
+          localStorage.setItem(KEY, target);
+          document.body.classList.remove("church-theme-active");
+          document.body.classList.add("modern-theme");
+          syncThemeButtons(target);
+        };
+      })();
+    </script>
+
     <!-- Memanggil file CSS eksternal -->
     <link rel="stylesheet" href="style.css">
 </head>
@@ -125,7 +160,19 @@
                     <!-- Ikon Panah Dropdown -->
                     <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-400">
                         <i class="fa-solid fa-chevron-down text-xs"></i>
+                            <!-- Switcher 3 Tema Ringan -->
+                    <div class="mt-2.5 grid grid-cols-3 gap-1.5" role="group" aria-label="Preset tema modern">
+                        <button type="button" data-theme-choice="nordic" onclick="setGmitTheme('nordic')" class="modern-theme-pill px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition cursor-pointer">
+                            Nordic
+                        </button>
+                        <button type="button" data-theme-choice="sage" onclick="setGmitTheme('sage')" class="modern-theme-pill px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition cursor-pointer">
+                            Sage
+                        </button>
+                        <button type="button" data-theme-choice="midnight" onclick="setGmitTheme('midnight')" class="modern-theme-pill px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition cursor-pointer">
+                            Midnight
+                        </button>
                     </div>
+                </div>
                 </div>
             </div>
             
