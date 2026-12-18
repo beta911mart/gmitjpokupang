@@ -4017,7 +4017,54 @@ async function checkYouTubeLiveStatusAutomatically() {
         console.log("Gagal mendeteksi status live YouTube secara otomatis", err);
     }
 }
+(function ensureSekretariatOrbitStyle() {
+    if (document.getElementById("sekretariatOrbitStyle")) return;
+    const style = document.createElement("style");
+    style.id = "sekretariatOrbitStyle";
+    style.textContent = `
+        @keyframes sekretariatBorderSpin {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+        #sekretariat-card.is-duty-active .sekretariat-orbit-ring {
+            display: block;
+        }
+        .sekretariat-orbit-ring::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 240%;
+            height: 240%;
+            background: conic-gradient(
+                from 0deg,
+                transparent 0deg,
+                transparent 230deg,
+                rgba(251, 191, 36, 0.35) 275deg,
+                #f59e0b 320deg,
+                #fef08a 348deg,
+                #fb7185 360deg
+            );
+            animation: sekretariatBorderSpin 2.6s linear infinite;
+        }
+    `;
+    document.head.appendChild(style);
+})();
 
+function setSekretariatDutyAlert(isActive, labelText = "Ada Tugas!") {
+    const card = document.getElementById("sekretariat-card");
+    const balloon = document.getElementById("sekretariat-duty-balloon");
+    const textEl = document.getElementById("sekretariat-balloon-text");
+
+    if (textEl && labelText) textEl.innerText = labelText;
+
+    if (card) {
+        card.classList.toggle("is-duty-active", Boolean(isActive));
+    }
+    if (balloon) {
+        balloon.classList.toggle("hidden", !isActive);
+    }
+}
 // =========================================================================
 // FITUR BALOON NOTIFIKASI SEKRETARIAT & KONFIRMASI KEHADIRAN ROSTER
 // =========================================================================
@@ -4087,12 +4134,12 @@ async function checkSekretariatDutyBalloon() {
 
         const totalAlerts = myDuties.length + swapRequests.length;
         if (totalAlerts > 0) {
-            textEl.innerText = swapRequests.length > 0
-                ? `Ada ${totalAlerts} Info Tugas / Ganti!`
-                : `${myDuties.length} Jadwal Tugas Anda!`;
-            balloon.classList.remove("hidden");
+            const label = swapRequests.length > 0
+                ? `${totalAlerts} Info Tugas / Ganti`
+                : `${myDuties.length} Jadwal Tugas`;
+            setSekretariatDutyAlert(true, label);
         } else {
-            balloon.classList.add("hidden");
+            setSekretariatDutyAlert(false);
         }
     } catch (err) {
         console.log("Gagal mengecek baloon notifikasi Sekretariat:", err);
