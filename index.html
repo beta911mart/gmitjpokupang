@@ -67,37 +67,38 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
-    <!-- Modern Theme Token Init (Anti-Flicker) -->
+    <!-- Fixed Futuristic Theme Init (Obsidian Aurora) -->
     <script>
-      (function initModernTheme() {
-        const KEY = "gmit_ui_theme";
-        const allowed = ["nordic", "sage", "midnight"];
-        const saved = localStorage.getItem(KEY);
-        const theme = allowed.includes(saved) ? saved : "nordic";
+      (function initFuturisticTheme() {
+        const LOCKED_THEME = "aurora";
+        document.documentElement.dataset.theme = LOCKED_THEME;
+        try {
+          localStorage.setItem("gmit_ui_theme", LOCKED_THEME);
+        } catch (e) {}
 
-        document.documentElement.dataset.theme = theme;
-
-        function syncThemeButtons(activeTheme) {
+        function applyAuroraShell() {
+          if (!document.body) return;
+          document.body.classList.remove("church-theme-active");
+          document.body.classList.add("modern-theme");
+          document.body.dataset.theme = LOCKED_THEME;
           document.querySelectorAll(".modern-theme-pill").forEach((btn) => {
-            const isMatch = btn.dataset.themeChoice === activeTheme;
-            btn.classList.toggle("is-active", isMatch);
-            btn.setAttribute("aria-pressed", String(isMatch));
+            btn.classList.add("is-active");
+            btn.setAttribute("aria-pressed", "true");
           });
         }
 
-        window.addEventListener("DOMContentLoaded", () => {
-          document.body.classList.remove("church-theme-active");
-          document.body.classList.add("modern-theme");
-          syncThemeButtons(document.documentElement.dataset.theme || theme);
-        });
+        window.addEventListener("DOMContentLoaded", applyAuroraShell);
 
-        window.setGmitTheme = function (nextTheme) {
-          const target = allowed.includes(nextTheme) ? nextTheme : "nordic";
-          document.documentElement.dataset.theme = target;
-          localStorage.setItem(KEY, target);
-          document.body.classList.remove("church-theme-active");
-          document.body.classList.add("modern-theme");
-          syncThemeButtons(target);
+        window.setGmitTheme = function () {
+          applyAuroraShell();
+        };
+
+        const origSetTheme = window.setTheme;
+        window.setTheme = function (val) {
+          if (typeof origSetTheme === "function") {
+            try { origSetTheme(val); } catch (e) {}
+          }
+          applyAuroraShell();
         };
       })();
     </script>
@@ -163,17 +164,14 @@
                     </div>
                 </div>
 
-                <!-- Switcher 3 Tema Ringan -->
-                <div class="mt-2.5 grid grid-cols-3 gap-1.5" role="group" aria-label="Preset tema modern">
-                    <button type="button" data-theme-choice="nordic" onclick="setGmitTheme('nordic')" class="modern-theme-pill px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition cursor-pointer">
-                        Nordic
-                    </button>
-                    <button type="button" data-theme-choice="sage" onclick="setGmitTheme('sage')" class="modern-theme-pill px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition cursor-pointer">
-                        Sage
-                    </button>
-                    <button type="button" data-theme-choice="midnight" onclick="setGmitTheme('midnight')" class="modern-theme-pill px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition cursor-pointer">
-                        Midnight
-                    </button>
+                <!-- Indikator Tema Futuristik Tetap -->
+                <div class="mt-2.5 flex items-center justify-between px-3 py-2 rounded-xl border border-cyan-400/30 bg-slate-950/70 text-[11px]">
+                    <span class="font-semibold text-cyan-300 flex items-center gap-1.5">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Obsidian Aurora
+                    </span>
+                    <span class="modern-theme-pill is-active px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider" aria-pressed="true">
+                        Aktif
+                    </span>
                 </div>
             </div>
             
