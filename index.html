@@ -102,6 +102,60 @@
         };
       })();
     </script>
+
+    <!-- Garis Berputar (Loading Frame) Sekretariat - Bersih untuk Semua Tema -->
+    <style id="sekretariatOrbitStyle">
+        @keyframes sekretariatBorderSpin {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+        #sekretariat-card {
+            overflow: visible !important;
+        }
+        #sekretariat-card .sekretariat-orbit-ring {
+            display: none;
+            position: absolute;
+            inset: -1.5px;
+            border-radius: 0.75rem;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            padding: 2px;
+        }
+        #sekretariat-card.is-duty-active {
+            border-color: transparent !important;
+        }
+        #sekretariat-card.is-duty-active .sekretariat-orbit-ring {
+            display: block;
+        }
+        #sekretariat-card .sekretariat-orbit-ring::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 260%;
+            height: 260%;
+            background: conic-gradient(
+                from 0deg,
+                transparent 0deg,
+                transparent 215deg,
+                rgba(251, 191, 36, 0.35) 265deg,
+                #f59e0b 315deg,
+                #fef08a 345deg,
+                #fb7185 360deg
+            );
+            animation: sekretariatBorderSpin 2.5s linear infinite;
+        }
+        #sekretariat-card .sekretariat-card-content {
+            position: relative;
+            z-index: 1;
+            border-radius: inherit;
+        }
+    </style>
+
 </head>
 <body id="appBody" class="bg-slate-900 text-slate-100 font-sans antialiased min-h-screen flex flex-col items-center justify-start m-0 p-0 overflow-x-hidden">
 
