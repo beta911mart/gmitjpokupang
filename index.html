@@ -105,6 +105,36 @@
 
     <!-- Memanggil file CSS eksternal -->
     <link rel="stylesheet" href="style.css">
+    <!-- Proteksi Seleksi Teks Selektif (UX Mobile) -->
+    <style>
+      /* 1. Matikan seleksi & menu hold pada tombol, navigasi, dan kontrol UI */
+      header,
+      nav,
+      #bottomNav,
+      #sidebarMenu,
+      #assistiveBall,
+      #floatingBackBtn,
+      button,
+      a,
+      [role="button"] {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      /* 2. Tetap izinkan seleksi teks pada input & area konten yang perlu disalin */
+      input,
+      textarea,
+      [contenteditable="true"],
+      #modalHymnContent,
+      #pushNotifMessage,
+      .selectable-text {
+        -webkit-user-select: text;
+        user-select: text;
+        -webkit-touch-callout: default;
+      }
+    </style>
 </head>
 <body id="appBody" class="bg-slate-900 text-slate-100 font-sans antialiased min-h-screen flex flex-col items-center justify-start m-0 p-0 overflow-x-hidden">
 
