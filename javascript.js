@@ -309,11 +309,9 @@ async function checkPushNotification() {
             const lastSeenDate = localStorage.getItem('last_seen_notif_date');
             const lastSeenMsg = localStorage.getItem('last_seen_notif_msg');
             
-            // Tampilkan pop-up JIKA beda hari ATAU isi pesannya berubah
             if (lastSeenDate !== todayDate || lastSeenMsg !== msg) {
                 const msgContainer = document.getElementById('pushNotifMessage');
                 
-                // Render gambar atau teks
                 if (msg.startsWith('http://') || msg.startsWith('https://') || msg.match(/\.(jpeg|jpg|png|webp)$/i)) {
                     msgContainer.innerHTML = `<img src="${msg}" class="w-full h-auto rounded-xl shadow-md border border-slate-700 mx-auto" style="max-height: 350px; object-fit: contain;">`;
                 } else {
@@ -322,7 +320,6 @@ async function checkPushNotification() {
 
                 document.getElementById('pushNotifOverlay').classList.remove('hidden');
                 
-                // Perbarui memori dengan tanggal hari ini dan pesan terbaru
                 localStorage.setItem('last_seen_notif_date', todayDate);
                 localStorage.setItem('last_seen_notif_msg', msg);
             }
@@ -349,7 +346,7 @@ function updateNetworkStatus() {
     if (!dot) return;
     if (navigator.onLine) {
         dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse";
-        if(text) { text.innerText = "Online"; text.className = "text-[10px] text-slate-300 font-medium hidden sm:inline"; }
+        if(text) { text.innerText = `${totalOnlineUsers} Online`; text.className = "text-[10px] text-slate-300 font-medium hidden sm:inline"; }
     } else {
         dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
         if(text) { text.innerText = "Offline"; text.className = "text-[10px] text-rose-400 hidden sm:inline"; }
@@ -381,18 +378,15 @@ function setTheme(theme, isInitialLoad = false) {
     const body = document.getElementById("appBody");
     const bannerContainer = document.getElementById("seasonalBannerContainer");
     
-    // Bersihkan style override dan elemen ornamen tema sebelumnya agar tidak menumpuk/nyangkut
     const oldStyleOverride = document.getElementById("dynamicThemeOverride");
     if (oldStyleOverride) oldStyleOverride.remove();
 
     app.querySelectorAll("#ornamenIdCard").forEach(el => el.remove());
 
-    // BERSIHKAN SEMUA EFEK BACKGROUND SVG SEBELUMNYA
     body.style.backgroundImage = "none";
     body.style.backgroundColor = ""; 
     body.classList.remove("church-theme-active");
     
-    // --- RESET STYLE GAMBAR LATAR (PENTING AGAR TIDAK TERBAWA KE TEMA LAIN) ---
     body.style.backgroundImage = "none";
     body.style.backgroundSize = "";
     body.style.backgroundPosition = "";
@@ -517,7 +511,6 @@ function setTheme(theme, isInitialLoad = false) {
         app.className = `${baseAppClass} text-slate-100 bg-transparent`; 
         body.className = "font-sans antialiased min-h-screen flex flex-col items-center justify-center m-0 p-0 overflow-x-hidden bg-transparent";
         
-        // Memaksa background tampil secara inline mutlak
         body.style.setProperty('background-image', "url('background.svg')", 'important');
         body.style.setProperty('background-size', 'cover', 'important');
         body.style.setProperty('background-position', 'center', 'important');
@@ -558,6 +551,7 @@ function setTheme(theme, isInitialLoad = false) {
         }
     }
 }
+
 /**
  * Menampilkan jendela sistem operasi untuk menginstal aplikasi ini (PWA) di layar beranda.
  */
@@ -618,7 +612,6 @@ function renderAuthPageForAction(callbackOnSuccess, isBack = false) {
                 <button type="submit" id="btnLoginSubmit" class="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold text-sm shadow-md hover:bg-purple-700 transition duration-500">Masuk</button>
             </form>
             
-            <!-- FORM PENDAFTARAN DENGAN S&K -->
             <form id="formRegister" onsubmit="handleRegisterForAction(event)" class="space-y-4 hidden">
                 <div>
                     <label class="block text-xs font-semibold text-slate-400 mb-1">Nama Lengkap</label>
@@ -628,15 +621,12 @@ function renderAuthPageForAction(callbackOnSuccess, isBack = false) {
                     <label class="block text-xs font-semibold text-slate-400 mb-1">Nomor WhatsApp</label>
                     <input type="tel" id="regWa" required placeholder="Contoh: 081234567899" class="w-full p-3 bg-slate-900 border border-slate-800 rounded-xl text-sm text-white outline-none">
                 </div>
-                
-                <!-- Kotak Centang Syarat dan Ketentuan -->
                 <div class="flex items-start gap-2 pt-1">
                     <input type="checkbox" id="regTerms" required class="mt-0.5 w-4 h-4 rounded border-slate-700 bg-slate-900 text-purple-600 focus:ring-purple-500 cursor-pointer">
                     <label for="regTerms" class="text-[11px] text-slate-300 leading-relaxed cursor-pointer">
                         Dengan mendaftar sebagai pengguna aplikasi ini, saya setuju dengan seluruh syarat dan ketentuan Majelis JPO yang berlaku.
                     </label>
                 </div>
-
                 <button type="submit" id="btnRegSubmit" class="w-full bg-emerald-600 text-white py-3 rounded-xl font-semibold text-sm shadow-md hover:bg-emerald-700 transition duration-500 mt-2">Daftar Akun Baru</button>
             </form>
         </div>
@@ -659,9 +649,7 @@ async function handleRegisterForAction(e) {
         const response = await fetch(SCRIPT_URL, {
             method: "POST",
             redirect: "follow",
-            headers: {
-                "Content-Type": "text/plain;charset=utf-8"
-            },
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
             body: JSON.stringify({ action: "register", nama_lengkap: nama, no_whatsapp: wa })
         });
         const result = await response.json();
@@ -745,9 +733,7 @@ async function handleLoginForAction(e) {
         const response = await fetch(SCRIPT_URL, {
             method: "POST",
             redirect: "follow",
-            headers: {
-                "Content-Type": "text/plain;charset=utf-8"
-            },
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
             body: JSON.stringify({ action: "login", nama_lengkap: nama, pin_4_digit: pin })
         });
         const result = await response.json();
@@ -1002,7 +988,6 @@ function switchTab(tab, isBack = false, isReplace = false) {
     } else if (tab === 'profil') {
         checkAuthBeforeAction(() => {
             const user = window.currentUser;
-            const isAdmin = user.isAdmin || false;
             const roleStr = (user.adminRole || user.role || user.status_pelayanan || "").toLowerCase();
             let adminButtons = '';
             
@@ -2219,18 +2204,11 @@ async function openDownloadCenter(isBack = false) {
         });
         const result = await res.json();
         let list = (result.status === "success") ? result.data : [];
-        
-        // Urutkan data dari yang paling baru (berdasarkan tanggal/timestamp atau urutan baris terbawah di Sheet)
         list.reverse();
-
-        // Ambil waktu unik saat ini untuk bypass cache browser pada link PDF
         const cacheBuster = new Date().getTime();
 
-        // Cari dokumen Warta dan Liturgi terbaru dari urutan teratas
         const wartaDok = list.find(d => (d.judul && d.judul.toLowerCase().includes("warta")) || (d.kategori && d.kategori.toLowerCase().includes("warta")));
         const liturgiDok = list.find(d => (d.judul && d.judul.toLowerCase().includes("liturgi")) || (d.kategori && d.kategori.toLowerCase().includes("liturgi")));
-        
-        // Dokumen lainnya (kecuali warta dan liturgi utama yang sudah dipetakan di atas)
         const dokumenLainnya = list.filter(d => d !== wartaDok && d !== liturgiDok);
 
         let htmlContent = `
@@ -2244,10 +2222,7 @@ async function openDownloadCenter(isBack = false) {
         if (wartaDok) {
             const dateStr = wartaDok.tanggal || wartaDok.timestamp;
             const tglText = dateStr ? new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Terbaru';
-            
-            // Tambahkan parameter ?v=timestamp agar URL selalu segar/tidak nyangkut di cache
             const wartaUrl = wartaDok.url.includes('?') ? `${wartaDok.url}&v=${cacheBuster}` : `${wartaDok.url}?v=${cacheBuster}`;
-            
             htmlContent += `
                 <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex items-center justify-between shadow-sm animate-card-hover">
                     <div class="space-y-1">
@@ -2263,10 +2238,7 @@ async function openDownloadCenter(isBack = false) {
         if (liturgiDok) {
             const dateStr = liturgiDok.tanggal || liturgiDok.timestamp;
             const tglText = dateStr ? new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Terbaru';
-            
-            // Tambahkan parameter ?v=timestamp
             const liturgiUrl = liturgiDok.url.includes('?') ? `${liturgiDok.url}&v=${cacheBuster}` : `${liturgiDok.url}?v=${cacheBuster}`;
-            
             htmlContent += `
                 <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex items-center justify-between shadow-sm animate-card-hover">
                     <div class="space-y-1">
@@ -2283,7 +2255,6 @@ async function openDownloadCenter(isBack = false) {
             const dateStr = doc.tanggal || doc.timestamp;
             const tglText = dateStr ? new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Terbaru';
             const docUrl = doc.url.includes('?') ? `${doc.url}&v=${cacheBuster}` : `${doc.url}?v=${cacheBuster}`;
-            
             htmlContent += `
                 <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl flex items-center justify-between shadow-sm animate-card-hover">
                     <div class="space-y-1">
@@ -2302,6 +2273,7 @@ async function openDownloadCenter(isBack = false) {
         main.innerHTML = `<p class="text-xs text-rose-400 text-center py-10">Gagal memuat dokumen.</p>`;
     }
 }
+
 /**
  * Menyiapkan, mengompresi, serta menyisipkan format pratinjau citra wajah yang diunggah dari galeri lokal pengguna.
  */
@@ -2467,7 +2439,6 @@ async function handleSaveExtendedProfile(e) {
 function openFormPrayer(isBack = false) {
     if (!isBack) pushNavState('openFormPrayer');
     checkAuthBeforeAction(() => {
-        const user = window.currentUser;
         const main = document.querySelector("main");
         document.getElementById("headerTitle").innerText = "Kirim Kotak Doa";
         triggerPageTransition();
@@ -2593,7 +2564,6 @@ async function openHymnsList(isBack = false) {
     try {
         const response = await fetch(`${SCRIPT_URL}?action=getHymns`);
         const result = await response.json();
-        
         window.allHymns = result.hymns || [];
         renderHymnsList(window.allHymns);
     } catch (err) {
@@ -2613,7 +2583,6 @@ function renderHymnsList(hymns) {
     
     container.innerHTML = hymns.map((h) => {
         const originalIndex = window.allHymns.findIndex(item => item.nomor === h.nomor);
-        
         return `
         <div onclick="openHymnModal(${originalIndex})" class="bg-slate-900 border border-slate-800 hover:border-purple-500 p-3.5 rounded-xl cursor-pointer transition duration-500 shadow-sm">
             <div class="flex justify-between items-center mb-1">
@@ -2654,6 +2623,7 @@ function closeHymnModal(fromPopState = false) {
     document.getElementById("hymnModal").classList.add("hidden");
     if (fromPopState !== true) history.back(); 
 }
+
 /**
  * Menyajikan kumpulan katalog judul Pelengkap Kidung Jemaat (PKJ) dengan sistem caching.
  */
@@ -2682,7 +2652,6 @@ async function openPKJList(isBack = false) {
     try {
         const response = await fetch(`${SCRIPT_URL}?action=getPKJ`);
         const result = await response.json();
-        
         window.allPKJ = result.pkj || [];
         renderPKJList(window.allPKJ);
     } catch (err) {
@@ -2724,18 +2693,18 @@ function filterPKJ() {
 }
 
 /**
- * Menayangkan modal lirik PKJ. Anda bisa menggunakan modal harian yang sama atau membuat modal terpisah.
+ * Menayangkan modal lirik PKJ.
  */
 function openPKJModal(index, isBack = false) {
     if (!isBack) pushNavState('openPKJModal', [index]);
     const p = window.allPKJ[index];
     if (!p) return;
-    
     document.getElementById("modalHymnNo").innerText = `PKJ No. ${p.nomor}`;
     document.getElementById("modalHymnTitle").innerText = p.judul;
     document.getElementById("modalHymnContent").innerText = p.lirik;
     document.getElementById("hymnModal").classList.remove("hidden");
 }
+
 /**
  * Menyajikan kumpulan katalog judul Nyanyian Kidung Baru (NKB) dengan sistem caching lokal.
  */
@@ -2764,7 +2733,6 @@ async function openNKBList(isBack = false) {
     try {
         const response = await fetch(`${SCRIPT_URL}?action=getNKB`);
         const result = await response.json();
-        
         window.allNKB = result.nkb || [];
         renderNKBList(window.allNKB);
     } catch (err) {
@@ -2812,12 +2780,12 @@ function openNKBModal(index, isBack = false) {
     if (!isBack) pushNavState('openNKBModal', [index]);
     const n = window.allNKB[index];
     if (!n) return;
-    
     document.getElementById("modalHymnNo").innerText = `NKB No. ${n.nomor}`;
     document.getElementById("modalHymnTitle").innerText = n.judul;
     document.getElementById("modalHymnContent").innerText = n.lirik;
     document.getElementById("hymnModal").classList.remove("hidden");
 }
+
 /**
  * Mengakses agenda kegiatan eksternal dan menampilkan kronologis penyertaan acara komunal pada portal komunitas gereja.
  */
@@ -3020,7 +2988,6 @@ async function openDonationList(isBack = false) {
 function openFormDonation(isBack = false) {
     if (!isBack) pushNavState('openFormDonation');
     const main = document.querySelector("main");
-    const user = window.currentUser || {};
     document.getElementById("headerTitle").innerText = "Form Kirim Donasi";
     triggerPageTransition();
     main.innerHTML = `
@@ -3082,7 +3049,6 @@ function toggleSeniorMode(isInitialLoad = false) {
         localStorage.setItem('gmit_senior_mode', isSenior.toString());
     }
 
-    // Menggunakan class CSS alih-alih scale tailwind
     if (isSenior) {
         document.body.classList.add('senior-mode');
         if (!isInitialLoad) showToast("Mode Lansia (Teks Besar) Diaktifkan");
@@ -3113,7 +3079,6 @@ function redirectToRolePanel() {
     
     try {
         let userData = JSON.parse(sessionData);
-        
         const role = (userData.adminRole || userData.role || userData.status_pelayanan || "").toLowerCase().trim();
         
         if (
@@ -3126,15 +3091,9 @@ function redirectToRolePanel() {
             role.includes("media")
         ) {
             window.location.href = "sekretariat.html";
-        } else if (
-            role.includes("petugas") || 
-            role.includes("sensus")
-        ) {
+        } else if (role.includes("petugas") || role.includes("sensus")) {
             window.location.href = "sensus.html"; 
-        } else if (
-            role.includes("duty") || 
-            role.includes("roster")
-        ) {
+        } else if (role.includes("duty") || role.includes("roster")) {
             window.location.href = "roster.html"; 
         } else {
             alert("Akun Anda tidak memiliki akses ke panel khusus.");
@@ -3150,18 +3109,13 @@ function redirectToRolePanel() {
 function runStartupSequence() {
     switchTab('home', true, true);
 
-    // Cek apakah ada update info yang siap dari service worker
-    // Jika tidak ada update, kita lanjutkan pengecekan berurutan
     const proceedToPushNotif = () => {
-        // Urutan 3: Push Notification
         setTimeout(() => {
             checkPushNotification();
         }, 500);
     };
 
     const proceedToUpdateCheck = () => {
-        // Urutan 2: Update Info (Cek apakah ada update service worker)
-        // Jika variabel newWorker aktif, tampilkan popup update, lalu teruskan ke push notif saat ditutup.
         if (window.pendingNewWorker) {
             munculkanPopupUpdate(proceedToPushNotif);
         } else {
@@ -3169,10 +3123,8 @@ function runStartupSequence() {
         }
     };
 
-    // Urutan 1: Tour Guide (hanya untuk kunjungan perdana)
     setTimeout(() => {
         startGuidedWalkthrough(() => {
-            // Setelah Tour Guide selesai / dilewati, lanjut ke Update Info
             proceedToUpdateCheck();
         });
     }, 1000);
@@ -3203,21 +3155,10 @@ document.addEventListener("DOMContentLoaded", () => {
         toggleLiteMode(true);
     }
 
-    // Jalankan urutan popup secara rapi dan terkoordinasi di sini:
     runStartupSequence();
-    
-    // ---> 3. PEMANGGILAN PUSH NOTIFIKASI DI SINI <---
     checkPushNotification();
     switchTab('home', true, true);
-    
-    // Panggil Walkthrough setelah jeda 3 detik untuk jemaat perdana
-    // HAPUS ATAU KOMENTARI BLOK KODE INI DI BAGIAN DOMContentLoaded
-    /*
-    setTimeout(() => {
-        startGuidedWalkthrough();
-    }, 3000);
-    */
-// ---> 4. SKRIP DRAG UNTUK TOMBOL KEMBALI MELAYANG <---
+
     const floatBackBtn = document.getElementById('floatingBackBtn');
     if (floatBackBtn) {
         let isBackDrag = false;
@@ -3265,29 +3206,27 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         };
 
-        const endDragBack = (e) => {
+        const endDragBack = () => {
             if (!isBackDrag) return;
             isBackDrag = false;
             floatBackBtn.style.transition = 'opacity 0.3s ease'; 
         };
 
-        // Event Listener ke Dokumen (Untuk melacak pergerakan jari di layar)
         document.addEventListener('mousemove', moveDragBack, { passive: false });
         document.addEventListener('touchmove', moveDragBack, { passive: false });
         document.addEventListener('mouseup', endDragBack);
         document.addEventListener('touchend', endDragBack);
 
-        // Event Listener khusus ke Tombol (Anti Tembus / Ghost Click)
         floatBackBtn.addEventListener('mousedown', startDragBack);
         floatBackBtn.addEventListener('touchstart', (e) => {
-            e.stopPropagation(); // Blokir sentuhan menembus ke bawah
+            e.stopPropagation();
             startDragBack(e);
         }, { passive: false });
 
         floatBackBtn.addEventListener('touchend', (e) => {
             e.stopPropagation(); 
             if (!isBackMoved) {
-                if (e.cancelable) e.preventDefault(); // Matikan ghost-click sistem HP
+                if (e.cancelable) e.preventDefault();
                 goBackOrHome(e);
             }
         });
@@ -3300,7 +3239,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     }
-    // ---> 5. SKRIP ASSISTIVE BALL BAWAAN ANDA <---
+
     const ball = document.getElementById('assistiveBall');
     if (!ball) return;
 
@@ -3462,11 +3401,9 @@ function goBackOrHome(e) {
             if (result.isConfirmed) window.close();
         });
     } else {
-        // Cek apakah ada riwayat navigasi internal PWA
         if (history.state && history.state.func) {
             history.back();
         } else {
-            // Jika kosong (khususnya di PC/Laptop), kembalikan paksa ke beranda
             switchTab('home', true);
         }
     }
@@ -3574,7 +3511,6 @@ function cekAbsensiMinggu() {
     if (!user) return; 
 
     const now = new Date();
-    
     if (now.getDay() !== 0) return;
 
     const jam = now.getHours();
@@ -3599,7 +3535,7 @@ function cekAbsensiMinggu() {
             const distance = getDistanceFromLatLonInM(position.coords.latitude, position.coords.longitude, CHURCH_LAT, CHURCH_LON);
             const tipeKehadiran = distance <= 100 ? "Offline (Di Gereja)" : "Online (Di Rumah)";
             munculkanToastAbsen(ibadahAktif, user, tipeKehadiran);
-        }, (error) => {
+        }, () => {
             munculkanToastAbsen(ibadahAktif, user, "Online (GPS Ditolak/Mati)");
         });
     } else {
@@ -3616,9 +3552,7 @@ function munculkanToastAbsen(ibadah, user, tipeKehadiran) {
 
     const toast = document.createElement("div");
     toast.id = "realtimeToastBanner";
-    
     toast.className = "fixed bottom-20 left-0 right-0 mx-auto w-[92%] max-w-[340px] bg-slate-900 text-white px-4 py-3 rounded-xl shadow-[0_10px_30px_rgba(16,185,129,0.3)] border border-emerald-500 z-[9999] text-xs flex items-center gap-3 animate-bounce cursor-pointer";
-    
     const ikon = tipeKehadiran.includes("Offline") ? "📍" : "📺";
 
     toast.innerHTML = `
@@ -3750,38 +3684,12 @@ async function prosesGantiFotoCepat(event) {
 }
 
 /**
- * Mengubah indikator warna dan status jaringan di antarmuka sesuai keadaan konektivitas perangkat.
- */
-function updateNetworkStatus() {
-    const dot = document.getElementById("syncDot");
-    const text = document.getElementById("syncText");
-    if (!dot) return;
-    
-    if (navigator.onLine) {
-        dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse";
-        if(text) { 
-            text.innerText = `${totalOnlineUsers} Online`; 
-            text.className = "text-[10px] text-slate-300 font-medium hidden sm:inline"; 
-        }
-    } else {
-        dot.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
-        if(text) { 
-            text.innerText = "Offline"; 
-            text.className = "text-[10px] text-rose-400 hidden sm:inline"; 
-        }
-    }
-}
-window.addEventListener('online', updateNetworkStatus);
-window.addEventListener('offline', updateNetworkStatus);
-
-/**
  * Mengirim sinyal (ping) ke server untuk melaporkan kehadiran dan mengambil total user aktif.
  */
 async function trackOnlineUsers() {
-    if (!navigator.onLine) return; // Jangan kirim data jika HP sedang offline
+    if (!navigator.onLine) return;
 
     try {
-        // Ambil nama user jika sudah login, atau beri nama Guest acak
         let userId = "Guest_" + Math.floor(Math.random() * 10000);
         const savedUser = localStorage.getItem("user_gereja");
         if (savedUser) userId = JSON.parse(savedUser).username || JSON.parse(savedUser).nama_lengkap;
@@ -3791,14 +3699,13 @@ async function trackOnlineUsers() {
         
         if (result.status === 'success') {
             totalOnlineUsers = result.count;
-            updateNetworkStatus(); // Perbarui angka di layar
+            updateNetworkStatus();
         }
     } catch (err) {
         console.log("Gagal memuat status online.");
     }
 }
 
-// Jalankan ping 2 detik setelah aplikasi dibuka, lalu ulangi setiap 2 menit (120000 ms)
 setTimeout(trackOnlineUsers, 2000);
 setInterval(trackOnlineUsers, 120000);
 
@@ -3806,7 +3713,6 @@ setInterval(trackOnlineUsers, 120000);
  * Memulai tur panduan interaktif (Guided Walkthrough) untuk pengguna perdana.
  */
 function startGuidedWalkthrough(onComplete) {
-    // Mengecek apakah user sudah pernah menyelesaikan walkthrough ini
     if (localStorage.getItem('gmit_ftue_done') === 'true') {
         if (typeof onComplete === 'function') onComplete();
         return;
@@ -3847,7 +3753,6 @@ function startGuidedWalkthrough(onComplete) {
         }
     ];
 
-    let currentStep = 0;
     let activeTarget = null;
     let originalStyles = {};
 
@@ -3877,18 +3782,14 @@ function startGuidedWalkthrough(onComplete) {
 
         setTimeout(() => {
             activeTarget = step.getTarget();
-            
             if (!activeTarget) {
                 showStep(index + 1); 
                 return;
             }
 
             originalStyles.cssText = activeTarget.style.cssText || "";
-            
             const computedPosition = window.getComputedStyle(activeTarget).position;
-            if (computedPosition === 'static') {
-                activeTarget.style.position = "relative";
-            }
+            if (computedPosition === 'static') activeTarget.style.position = "relative";
             
             activeTarget.style.zIndex = "99995";
             activeTarget.classList.add(
@@ -3897,7 +3798,6 @@ function startGuidedWalkthrough(onComplete) {
                 "bg-slate-800", 
                 "pointer-events-none"
             );
-            
             activeTarget.scrollIntoView({ behavior: "smooth", block: "center" });
 
             const isLast = index === steps.length - 1;
@@ -3916,14 +3816,10 @@ function startGuidedWalkthrough(onComplete) {
             const rect = activeTarget.getBoundingClientRect();
             let topPos = rect.bottom + 15;
             let leftPos = (window.innerWidth - tooltip.offsetWidth) / 2;
-
-            if (topPos + 180 > window.innerHeight) {
-                topPos = rect.top - tooltip.offsetHeight - 15;
-            }
+            if (topPos + 180 > window.innerHeight) topPos = rect.top - tooltip.offsetHeight - 15;
 
             tooltip.style.top = topPos + "px";
             tooltip.style.left = Math.max(10, leftPos) + "px";
-            
             tooltip.classList.remove("opacity-0", "scale-95");
             tooltip.classList.add("opacity-100", "scale-100");
 
@@ -3941,8 +3837,6 @@ function startGuidedWalkthrough(onComplete) {
         tooltip.remove();
         localStorage.setItem('gmit_ftue_done', 'true'); 
         switchTab('home', false, true);
-
-        // Jalankan callback ke urutan berikutnya setelah Tour Guide selesai
         if (typeof onComplete === 'function') onComplete();
     }
 
@@ -3960,57 +3854,38 @@ function setManualViewMode(mode, targetUrl) {
     } else {
         localStorage.removeItem("gmit_lite_mode");
     }
-    if (targetUrl) {
-        window.location.href = targetUrl;
-    }
+    if (targetUrl) window.location.href = targetUrl;
 }
+
 /**
  * Mengecek apakah channel YouTube sedang siaran langsung secara otomatis
  */
 async function checkYouTubeLiveStatusAutomatically() {
     const borderEl = document.getElementById("livestream-border");
     const badgeEl = document.getElementById("livestream-badge");
-    
-    // Jika elemen tidak ditemukan di layar (bukan di tab Beranda), hentikan
     if (!borderEl || !badgeEl) return;
 
     try {
-        // ID Channel YouTube GMIT Pniel Oebobo Anda: UCZ3-3qhAyR8mDb6VTeJOXtA
         const channelId = "UCZ3-3qhAyR8mDb6VTeJOXtA";
-        
-        // Menggunakan layanan corsproxy publik untuk membaca RSS Feed YouTube
         const rssUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`)}`;
-        
         const response = await fetch(rssUrl);
         const data = await response.json();
         
         if (data && data.contents) {
             const parser = new DOMParser();
             const xmlDoc = parser.parseFromString(data.contents, "text/xml");
-            
-            // Mengambil video terbaru dari feed channel
             const entries = xmlDoc.getElementsByTagName("entry");
             if (entries.length > 0) {
                 const latestEntry = entries[0];
-                
-                // Cek apakah link atau elemen di dalam entry menandakan siaran live aktif
-                // (YouTube RSS biasanya menyertakan tag atau kita bisa mengecek status URL stream)
                 const linkElement = latestEntry.getElementsByTagName("link")[0];
                 const videoHref = linkElement ? linkElement.getAttribute("href") : "";
-                
-                // Pengecekan sederhana: Jika video terbaru adalah live streaming yang sedang berlangsung
-                // Catatan: Anda juga bisa mencocokkan teks judul jika mengandung kata "Live" atau "Ibadah"
                 const titleText = latestEntry.getElementsByTagName("title")[0]?.textContent || "";
-                
-                // Simulasi logika aktif: Jika judul mengandung indikator live atau dari endpoint live
                 const isCurrentlyLive = titleText.toLowerCase().includes("live") || videoHref.includes("watch"); 
 
                 if (isCurrentlyLive) {
-                    // Tampilkan Badge dan Frame LIVE secara otomatis
                     borderEl.classList.remove("hidden");
                     badgeEl.classList.remove("hidden");
                 } else {
-                    // Sembunyikan jika tidak ada siaran
                     borderEl.classList.add("hidden");
                     badgeEl.classList.add("hidden");
                 }
@@ -4027,6 +3902,7 @@ async function checkYouTubeLiveStatusAutomatically() {
 
 window.indexActiveRoster = window.indexActiveRoster || [];
 window.indexSelectedRosterItem = null;
+window.replacementCandidatesCache = window.replacementCandidatesCache || {};
 
 function parseRosterDateTime(tanggalStr, waktuStr) {
     if (!tanggalStr) return null;
@@ -4048,11 +3924,6 @@ function parseRosterDateTime(tanggalStr, waktuStr) {
     }
     return result;
 }
-
-/**
- * Mengecek apakah user/petugas memiliki jadwal tugas atau permintaan tukar,
- * lalu menampilkan baloon notifikasi melayang di menu Sekretariat saat aplikasi dibuka.
- */
 
 function setSekretariatDutyAlert(isActive, labelText = "Ada Tugas!") {
     const card = document.getElementById("sekretariat-card");
@@ -4114,10 +3985,6 @@ async function checkSekretariatDutyBalloon() {
     }
 }
 
-/**
- * Menentukan apakah konfirmasi kehadiran ('Hadir') boleh dibuka.
- * Terbuka mulai 30 menit sebelum jam mulai hingga 60 menit setelah jam mulai kebaktian/acara.
- */
 function canConfirmAttendanceNow(tanggalStr, waktuStr) {
     const eventTime = parseRosterDateTime(tanggalStr, waktuStr);
     if (!eventTime) return false;
@@ -4179,23 +4046,6 @@ function closeIndexKonfModal() {
     }
     toggleIndexTukarForm();
 }
-
-function toggleIndexTukarForm() {
-    const val = document.getElementById("indexKonfStatus").value;
-    const area = document.getElementById("indexAreaTukar");
-    const inputKet = document.getElementById("indexKonfKeterangan");
-
-    if (val === "Tukar Jadwal" || val === "Tidak Hadir") {
-        area.classList.remove("hidden");
-        inputKet.required = true;
-        populateIndexPenggantiDropdown();
-    } else {
-        area.classList.add("hidden");
-        inputKet.required = false;
-    }
-}
-
-window.replacementCandidatesCache = window.replacementCandidatesCache || {};
 
 function toggleIndexTukarForm() {
     const val = document.getElementById("indexKonfStatus")?.value || "";
