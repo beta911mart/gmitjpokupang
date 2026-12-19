@@ -9,7 +9,7 @@
     <style>
         @keyframes pulseRed {
             0%, 100% { background-color: rgb(239 68 68); color: white; box-shadow: 0 0 15px rgba(239, 68, 68, 0.8); }
-            50% { background-color: rgb(185 28 28); color: white; box-shadow: 0 0 5px rgba(185, 28, 28, 0.4); }
+            50% { background-color: rgb(185 28 28); color: white; box-shadow: 0 0 5px rgba(185, 28 28, 0.4); }
         }
         .animate-blink-red {
             animation: pulseRed 1s infinite ease-in-out;
@@ -50,14 +50,58 @@
         // --- URL WEB APP GOOGLE SCRIPT ANDA ---
         const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyLTEI5pSm4gjnBQHcqCwFMS7vcIzpWt6sfXtdjpEk1QlnndTlSA6nZYlQwfWFY_oLHzA/exec";
         const IMGBB_API_KEY = "1a837d888693ad38769e982062e82d88";
+
+        const ROSTER_CATEGORIES = [
+            "Presbiter",
+            "Konsistori",
+            "Persembahan",
+            "Kantoria",
+            "Kantoria/SongLeader",
+            "Organis",
+            "Multimedia",
+            "Slide Lagu",
+            "Penerima Tamu",
+            "Guru Sekolah Minggu"
+        ];
         
         let allJemaatCache = [];
         let lastPrayerCount = null;
         let lastDonationCount = null;
         let pollInterval = null;
         let audioUnlocked = false;
+        let currentAdminSession = null;
+        let purgedEventKeys = new Set();
 
-        // --- HELPER SESI ADMIN AMAN (MENCEGAH NULL ERROR) ---
+        // --- SECURITY & SANITIZATION HELPERS ---
+        function escapeHtml(val) {
+            return String(val ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function escapeJsAttr(val) {
+            return String(val ?? "")
+                .replace(/\\/g, "\\\\")
+                .replace(/'/g, "\\'")
+                .replace(/"/g, "&quot;");
+        }
+
+        function safeUrl(rawUrl, fallback = "") {
+            const str = String(rawUrl ?? "").trim();
+            if (!str) return fallback;
+            try {
+                const parsed = new URL(str, window.location.origin);
+                if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+                    return parsed.href;
+                }
+            } catch (e) {}
+            return fallback;
+        }
+
+        // --- HELPER SESI ADMIN AMAN ---
         function getActiveAdminSession() {
             try {
                 const adminRaw = sessionStorage.getItem("admin_gereja") || localStorage.getItem("admin_gereja");
@@ -87,21 +131,50 @@
                 }
             } catch (e) {}
 
-            return { id: "SUPER_ADMIN", nama: "Pengurus", role: "Pengurus" };
+            return { id: "GUEST_UNVERIFIED", nama: "Pengurus", role: "Guest" };
         }
 
         function getSafeAdminId() {
             return getActiveAdminSession().id;
         }
 
-        // --- HELPER PARSE RESPON GOOGLE APPS SCRIPT ---
+        // --- HELPER PARSE & FETCH GAS ---
         async function parseGasResponse(res) {
             const rawText = await res.text();
             try {
-                return JSON.parse(rawText);
+                const parsed = JSON.parse(rawText);
+                if (!res.ok && parsed && typeof parsed === "object" && !parsed.status) {
+                    return { status: "error", message: parsed.message || `HTTP ${res.status}` };
+                }
+                return parsed;
             } catch (e) {
-                return { status: res.ok ? "success" : "error", message: rawText || "Operasi selesai." };
+                return {
+                    status: res.ok ? "success" : "error",
+                    message: rawText ? rawText.slice(0, 300) : `HTTP ${res.status}`
+                };
             }
+        }
+
+        async function fetchGasGet(action) {
+            const res = await fetch(`${SCRIPT_URL}?action=${encodeURIComponent(action)}`);
+            const data = await parseGasResponse(res);
+            if (!res.ok || data?.status === "error" || data?.status === "failed") {
+                throw new Error(data?.message || `Gagal memuat data (${action})`);
+            }
+            return data;
+        }
+
+        async function fetchGasPost(payload) {
+            const res = await fetch(SCRIPT_URL, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify(payload)
+            });
+            const data = await parseGasResponse(res);
+            if (!res.ok || data?.status === "error" || data?.status === "failed") {
+                throw new Error(data?.message || `Operasi ${payload?.action || ""} gagal.`);
+            }
+            return data;
         }
 
         // --- HELPER FORMAT TANGGAL UNTUK INPUT TYPE="DATE" (YYYY-MM-DD) ---
@@ -119,9 +192,18 @@
             return "";
         }
 
+        function isEventExpired(rawDate) {
+            const ymd = formatDateInputValue(rawDate);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return false;
+            const [y, m, d] = ymd.split("-").map(Number);
+            const endOfEventDay = new Date(y, m - 1, d, 23, 59, 59, 999);
+            return Date.now() > endOfEventDay.getTime();
+        }
+
         function getProxiedImageUrl(rawUrl, width = 600) {
-            if (!rawUrl) return "";
-            let fixedUrl = rawUrl.replace("://i.ibb.co/", "://i.ibb.co.com/");
+            const safe = safeUrl(rawUrl);
+            if (!safe) return "";
+            const fixedUrl = safe.replace("://i.ibb.co/", "://i.ibb.co.com/");
             return `https://wsrv.nl/?url=${encodeURIComponent(fixedUrl)}&w=${width}&fit=cover`;
         }
 
@@ -135,7 +217,7 @@
                         audioUnlocked = true;
                         const badge = document.getElementById("audioStatusBadge");
                         if (badge) badge.classList.remove("hidden");
-                    }).catch(e => {});
+                    }).catch(() => {});
                 }
             }
         }, { once: true });
@@ -163,7 +245,7 @@
                             nama: user.nama_lengkap || user.nama || "Pengurus",
                             role: user.adminRole || user.role || user.status_pelayanan || "Pengurus"
                         };
-                        // Simpan admin_gereja agar semua fungsi CRUD yang membaca sessionStorage("admin_gereja") tidak null
+                        currentAdminSession = adminObj;
                         sessionStorage.setItem("admin_gereja", JSON.stringify(adminObj));
                         renderAdminDashboard(adminObj);
                         startRealtimePolling();
@@ -179,7 +261,7 @@
         });
 
         // --- 2. DASHBOARD SEKRETARIAT ---
-        function renderAdminDashboard(admin) {
+        function renderAdminDashboard(admin = currentAdminSession || getActiveAdminSession()) {
             document.getElementById("adminInfo").innerText = `Login: ${admin.nama} (${admin.role})`;
             document.getElementById("logoutBtn").classList.remove("hidden");
             
@@ -209,7 +291,7 @@
 
                         <button onclick="loadEventForm()" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm text-left hover:border-slate-400 hover:bg-slate-50 transition">
                             <h3 class="font-bold text-xs text-slate-900">📅 Kelola Kegiatan</h3>
-                            <p class="text-[11px] text-slate-500 mt-1">Tambah jadwal acara.</p>
+                            <p class="text-[11px] text-slate-500 mt-1">Auto-hapus lewat tanggal.</p>
                         </button>
                         
                         <button onclick="window.location.href='statistik.html'" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm text-left hover:border-slate-400 hover:bg-slate-50 transition">
@@ -242,7 +324,6 @@
                             <p class="text-[11px] text-slate-500 mt-1">Riwayat aksi sekretariat dan pengurus.</p>
                         </button>
 
-                        <!-- KELOMPOK 1: Akses untuk Multimedia & Super Admin -->
                         ${isMultimedia ? `
                         <button onclick="loadUploadGaleriForm()" class="bg-purple-50 p-4 rounded-xl border border-purple-200 shadow-sm text-left hover:border-purple-400 transition">
                             <h3 class="font-bold text-xs text-purple-900">🖼️ Unggah Galeri</h3>
@@ -254,7 +335,6 @@
                         </button>
                         ` : ''}
 
-                        <!-- KELOMPOK 2: Eksklusif Hanya untuk Super Admin -->
                         ${isSuper ? `
                         <button onclick="openManualReportMenu()" class="bg-purple-50 p-4 rounded-xl border border-purple-200 shadow-sm text-left hover:border-purple-400 transition">
                             <h3 class="font-bold text-xs text-purple-900">📤 Laporan Manual</h3>
@@ -271,7 +351,7 @@
                     <div id="adminContentArea" class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm w-full min-h-[350px]">
                         <div class="text-center py-16 space-y-2">
                             <div class="text-3xl">👋</div>
-                            <h3 class="font-bold text-sm text-slate-700">Selamat Datang, ${admin.nama}</h3>
+                            <h3 class="font-bold text-sm text-slate-700">Selamat Datang, ${escapeHtml(admin.nama)}</h3>
                             <p class="text-xs text-slate-400 max-w-sm mx-auto">Silakan pilih salah satu menu di atas untuk mulai melihat atau mengelola data pelayanan gereja.</p>
                         </div>
                     </div>
@@ -286,25 +366,21 @@
         }
 
         async function checkNewPostings() {
+            if (document.hidden) return;
             try {
-                const resPrayer = await fetch(`${SCRIPT_URL}?action=getAdminPrayers`);
-                const jsonPrayer = await resPrayer.json();
+                const jsonPrayer = await fetchGasGet("getAdminPrayers");
                 const prayers = jsonPrayer.prayers || [];
-                
                 if (lastPrayerCount !== null && prayers.length > lastPrayerCount) {
                     triggerNewPostAlert("🙏 Ada Pokok Doa Baru dari Jemaat!", "btnNavPrayer");
                 }
                 lastPrayerCount = prayers.length;
 
-                const resDonation = await fetch(`${SCRIPT_URL}?action=getAdminDonations`);
-                const jsonDonation = await resDonation.json();
+                const jsonDonation = await fetchGasGet("getAdminDonations");
                 const donations = jsonDonation.donations || [];
-
                 if (lastDonationCount !== null && donations.length > lastDonationCount) {
                     triggerNewPostAlert("🎁 Ada Konfirmasi Donasi Baru!", "btnNavDonation");
                 }
                 lastDonationCount = donations.length;
-
             } catch (err) {
                 console.log("Gagal melakukan background polling:", err);
             }
@@ -314,7 +390,7 @@
             const audio = document.getElementById("notifAudio");
             if (audio) {
                 audio.currentTime = 0;
-                audio.play().catch(e => console.log("Audio play blocked:", e));
+                audio.play().catch(() => {});
             }
 
             const btn = document.getElementById(buttonId);
@@ -329,12 +405,12 @@
 
             const toast = document.createElement("div");
             toast.id = "realtimeToastBanner";
-            toast.className = "fixed bottom-5 right-5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700 z-50 text-xs flex items-center gap-3 animate-bounce";
+            toast.className = "fixed bottom-5 right-5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl border border-slate-700 z-50 text-xs flex items-center gap-3";
             toast.innerHTML = `
                 <span>🔔</span>
                 <div>
                     <p class="font-bold text-amber-400">Notifikasi Sekretariat</p>
-                    <p class="text-[11px] text-slate-200">${text}</p>
+                    <p class="text-[11px] text-slate-200">${escapeHtml(text)}</p>
                 </div>
             `;
             document.body.appendChild(toast);
@@ -342,13 +418,11 @@
         }
 
         function clearPrayerBlink() {
-            const btn = document.getElementById("btnNavPrayer");
-            if (btn) btn.classList.remove("animate-blink-red");
+            document.getElementById("btnNavPrayer")?.classList.remove("animate-blink-red");
         }
 
         function clearDonationBlink() {
-            const btn = document.getElementById("btnNavDonation");
-            if (btn) btn.classList.remove("animate-blink-red");
+            document.getElementById("btnNavDonation")?.classList.remove("animate-blink-red");
         }
 
         // --- 3. DATA SENSUS JEMAAT ---
@@ -357,9 +431,7 @@
             area.innerHTML = `<p class="text-center text-sm text-slate-400 py-10">Memuat data jemaat...</p>`;
 
             try {
-                const res = await fetch(`${SCRIPT_URL}?action=getAllUsers`);
-                const result = await res.json();
-                
+                const result = await fetchGasGet("getAllUsers");
                 window.sensusUsersCache = result.users || [];
 
                 if (window.sensusUsersCache.length === 0) {
@@ -421,38 +493,31 @@
                                         </th>
                                     </tr>
                                 </thead>
-                                <tbody id="sensusTableBody" class="divide-y divide-slate-100">
-                                </tbody>
+                                <tbody id="sensusTableBody" class="divide-y divide-slate-100"></tbody>
                             </table>
                         </div>
                     </div>
                 `;
-                
                 renderSensusTable(window.sensusUsersCache);
-
             } catch (err) {
-                area.innerHTML = `<p class="text-center text-rose-500 text-sm py-10">Gagal memuat data jemaat: ${err}</p>`;
+                area.innerHTML = `<p class="text-center text-rose-500 text-sm py-10">Gagal memuat data jemaat: ${escapeHtml(err.message)}</p>`;
             }
         }
         
         async function verifyUser(userId, userNama) {
             const admin = getActiveAdminSession();
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify({ 
-                        action: "verifyUser", 
-                        user_id: userId, 
-                        admin_id: admin.id,
-                        admin_nama: admin.nama,
-                        catatan_log: `Memverifikasi centang biru untuk jemaat: ${userNama}`
-                    })
+                const result = await fetchGasPost({
+                    action: "verifyUser",
+                    user_id: userId,
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    catatan_log: `Memverifikasi centang biru untuk jemaat: ${userNama}`
                 });
-                const result = await parseGasResponse(res);
                 alert(result.message || "Verifikasi berhasil.");
-                loadSensusData(); 
+                loadSensusData();
             } catch (err) {
-                alert("Gagal memverifikasi user: " + err);
+                alert("Gagal memverifikasi user: " + err.message);
             }
         }
 
@@ -470,12 +535,11 @@
                     String(u.username || "").toLowerCase().includes(keyword) ||
                     String(u.no_whatsapp || "").toLowerCase().includes(keyword);
 
-                const genderMatch = !gender || String(u.jenis_kelamin || "") === gender;
-                const lingMatch = !ling || String(u.lingkungan || "") === String(ling);
-                const rayonMatch = !rayon || String(u.rayon || "") === String(rayon);
-                const verifMatch = !verif || String(Boolean(u.is_verified)) === verif;
-
-                return textMatch && genderMatch && lingMatch && rayonMatch && verifMatch;
+                return textMatch &&
+                    (!gender || String(u.jenis_kelamin || "") === gender) &&
+                    (!ling || String(u.lingkungan || "") === String(ling)) &&
+                    (!rayon || String(u.rayon || "") === String(rayon)) &&
+                    (!verif || String(Boolean(u.is_verified)) === verif);
             });
 
             document.getElementById("sensusCount").innerText = filtered.length;
@@ -492,28 +556,28 @@
             tbody.innerHTML = users.map(u => `
                 <tr class="hover:bg-slate-50">
                     <td class="p-2.5">
-                        <div class="font-bold text-slate-900">${u.nama_lengkap}</div>
-                        <div class="font-mono text-[11px] text-purple-600">${u.username || '-'}</div>
+                        <div class="font-bold text-slate-900">${escapeHtml(u.nama_lengkap)}</div>
+                        <div class="font-mono text-[11px] text-purple-600">${escapeHtml(u.username || "-")}</div>
                     </td>
                     <td class="p-2.5">
-                        <div class="text-slate-700">${u.jenis_kelamin || '-'}</div>
-                        <div class="text-[10px] text-purple-700 font-medium">${u.status_pelayanan || 'Jemaat'}</div>
+                        <div class="text-slate-700">${escapeHtml(u.jenis_kelamin || "-")}</div>
+                        <div class="text-[10px] text-purple-700 font-medium">${escapeHtml(u.status_pelayanan || "Jemaat")}</div>
                     </td>
-                    <td class="p-2.5">Ling. ${u.lingkungan || '-'} <br>Rayon ${u.rayon || '-'}</td>
-                    <td class="p-2.5">${u.no_whatsapp || '-'}</td>
+                    <td class="p-2.5">Ling. ${escapeHtml(u.lingkungan || "-")} <br>Rayon ${escapeHtml(u.rayon || "-")}</td>
+                    <td class="p-2.5">${escapeHtml(u.no_whatsapp || "-")}</td>
                     <td class="p-2.5 text-slate-500 text-[11px]">
-                        <div>${u.alamat || '<span class="italic text-amber-600">Belum diisi</span>'}</div>
-                        <div class="text-[10px] text-slate-400">${u.pekerjaan || ''}</div>
+                        <div>${u.alamat ? escapeHtml(u.alamat) : `<span class="italic text-amber-600">Belum diisi</span>`}</div>
+                        <div class="text-[10px] text-slate-400">${escapeHtml(u.pekerjaan || "")}</div>
                     </td>
                     <td class="p-2.5 text-center flex flex-col gap-1.5 items-center justify-center h-full">
                         ${u.is_verified ? 
                             `<span class="bg-blue-100 text-blue-700 font-semibold px-2 py-1 rounded text-[10px] w-full block">☑️ Terverifikasi</span>` : 
-                            `<button ${window.isPetugasSensus ? `onclick="verifyUser('${u.id}', '${String(u.nama_lengkap || '').replace(/'/g, "\\'")}')"` : `disabled title="Akses Khusus Petugas Sensus"`} 
+                            `<button ${window.isPetugasSensus ? `onclick="verifyUser('${escapeJsAttr(u.id)}', '${escapeJsAttr(u.nama_lengkap)}')"` : `disabled title="Akses Khusus Petugas Sensus"`} 
                                 class="bg-amber-100 ${window.isPetugasSensus ? 'hover:bg-amber-200' : 'opacity-50 cursor-not-allowed'} text-amber-800 font-semibold px-2.5 py-1 rounded text-[10px] transition w-full">
                                 Verifikasi
                             </button>`
                         }
-                        <button onclick="generateIDCard('${u.id}')" class="bg-purple-600 hover:bg-purple-700 text-white font-semibold px-2.5 py-1 rounded text-[10px] transition w-full flex items-center justify-center gap-1">
+                        <button onclick="generateIDCard('${escapeJsAttr(u.id)}')" class="bg-purple-600 hover:bg-purple-700 text-white font-semibold px-2.5 py-1 rounded text-[10px] transition w-full flex items-center justify-center gap-1">
                             🪪 Cetak Kartu
                         </button>
                     </td>
@@ -521,8 +585,29 @@
             `).join('');
         }
 
-        function generateIDCard(userId) {
-            const user = window.sensusUsersCache ? window.sensusUsersCache.find(u => u.id === userId) : window.currentUser;
+        function waitForImageLoad(imgEl, timeoutMs = 4500) {
+            return new Promise((resolve) => {
+                if (!imgEl || !imgEl.src) return resolve(false);
+                if (imgEl.complete && imgEl.naturalWidth > 0) return resolve(true);
+                let settled = false;
+                const done = (ok) => {
+                    if (settled) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    imgEl.removeEventListener("load", onLoad);
+                    imgEl.removeEventListener("error", onError);
+                    resolve(ok);
+                };
+                const onLoad = () => done(true);
+                const onError = () => done(false);
+                const timer = setTimeout(() => done(false), timeoutMs);
+                imgEl.addEventListener("load", onLoad, { once: true });
+                imgEl.addEventListener("error", onError, { once: true });
+            });
+        }
+
+        async function generateIDCard(userId) {
+            const user = window.sensusUsersCache ? window.sensusUsersCache.find(u => String(u.id) === String(userId)) : window.currentUser;
             if (!user) return alert("Data jemaat tidak ditemukan.");
 
             showToastBanner(`Menyiapkan ID Card untuk ${user.nama_lengkap}...`);
@@ -535,61 +620,54 @@
             const fotoImg = document.getElementById("idCardFoto");
             const placeholder = document.getElementById("idCardFotoPlaceholder");
             const labelFoto = document.getElementById("idCardLabelFoto");
-            
             const fotoUrlDatabase = user.foto_profil || user.foto || user.url_foto || user.url_gambar;
             
-            if (fotoUrlDatabase && fotoUrlDatabase.trim() !== "" && fotoUrlDatabase !== "-") {
-                const safeUrl = `https://wsrv.nl/?url=${encodeURIComponent(fotoUrlDatabase)}&w=200&fit=cover`;
-                
+            const waitList = [];
+            if (fotoUrlDatabase && String(fotoUrlDatabase).trim() !== "" && fotoUrlDatabase !== "-") {
+                const safeUrl = getProxiedImageUrl(fotoUrlDatabase, 200);
                 fotoImg.crossOrigin = "anonymous";
                 fotoImg.src = safeUrl;
-                
                 fotoImg.classList.remove("hidden");
-                if(placeholder) placeholder.classList.add("hidden");
-                if(labelFoto) labelFoto.classList.add("hidden");
+                placeholder?.classList.add("hidden");
+                labelFoto?.classList.add("hidden");
+                waitList.push(waitForImageLoad(fotoImg));
             } else {
                 fotoImg.src = "";
                 fotoImg.classList.add("hidden");
-                if(placeholder) placeholder.classList.remove("hidden");
-                if(labelFoto) labelFoto.classList.remove("hidden");
+                placeholder?.classList.remove("hidden");
+                labelFoto?.classList.remove("hidden");
             }
 
             const qrImg = document.getElementById("idCardQR");
             if (qrImg) {
                 qrImg.crossOrigin = "anonymous";
                 qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(user.id)}&margin=0`;
+                waitList.push(waitForImageLoad(qrImg));
             }
 
-            setTimeout(() => {
-                const cardElement = document.getElementById("idCardTemplate");
-                
-                if (typeof html2canvas === 'function' && cardElement) {
-                    html2canvas(cardElement, { 
-                        scale: 3, 
-                        useCORS: true, 
-                        allowTaint: true, 
-                        backgroundColor: "#ffffff" 
-                    }).then(canvas => {
-                        try {
-                            const dataUrl = canvas.toDataURL("image/png");
-                            const link = document.createElement('a');
-                            link.download = `KTJ_${user.nama_lengkap.replace(/\s+/g, '_')}.png`;
-                            link.href = dataUrl;
-                            
-                            document.body.appendChild(link);
-                            link.click();
-                            document.body.removeChild(link);
-                            
-                            showToastBanner(`ID Card ${user.nama_lengkap} berhasil diunduh!`);
-                        } catch (err) {
-                            console.error("Canvas Tainted Error:", err);
-                            alert("Gagal mengunduh: Browser memblokir gambar karena alasan keamanan (CORS).");
-                        }
-                    }).catch(err => {
-                        alert("Terjadi kesalahan saat mencetak gambar: " + err);
-                    });
-                }
-            }, 2000); 
+            await Promise.all(waitList);
+
+            const cardElement = document.getElementById("idCardTemplate");
+            if (typeof html2canvas !== "function" || !cardElement) return;
+
+            try {
+                const canvas = await html2canvas(cardElement, {
+                    scale: 3,
+                    useCORS: true,
+                    backgroundColor: "#ffffff"
+                });
+                const dataUrl = canvas.toDataURL("image/png");
+                const link = document.createElement("a");
+                link.download = `KTJ_${String(user.nama_lengkap || "Jemaat").replace(/\s+/g, "_")}.png`;
+                link.href = dataUrl;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToastBanner(`ID Card ${user.nama_lengkap} berhasil diunduh!`);
+            } catch (err) {
+                console.error("Canvas Error:", err);
+                alert("Gagal mengunduh ID Card (kemungkinan CORS pada gambar eksternal): " + err.message);
+            }
         }
 
         // --- 4. MODERASI KOTAK DOA ---
@@ -599,8 +677,7 @@
             area.innerHTML = `<p class="text-center text-sm text-slate-400 py-10">Memuat data kotak doa...</p>`;
 
             try {
-                const res = await fetch(`${SCRIPT_URL}?action=getAdminPrayers`);
-                const result = await res.json();
+                const result = await fetchGasGet("getAdminPrayers");
                 const prayers = result.prayers || [];
                 lastPrayerCount = prayers.length;
 
@@ -620,18 +697,18 @@
                                 <div class="bg-slate-50 border border-slate-200 p-4 rounded-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-3 w-full">
                                     <div class="space-y-1 flex-1">
                                         <div class="flex items-center gap-2">
-                                            <span class="bg-purple-100 text-purple-800 text-[10px] px-2 py-0.5 rounded font-semibold">${p.kategori_doa}</span>
-                                            <span class="bg-slate-200 text-slate-700 text-[10px] px-2 py-0.5 rounded">${p.status_privasi}</span>
-                                            <span class="text-[10px] font-bold ${p.status_approval === 'Approved' ? 'text-emerald-600' : 'text-amber-600'}">Status: ${p.status_approval || 'Pending'}</span>
+                                            <span class="bg-purple-100 text-purple-800 text-[10px] px-2 py-0.5 rounded font-semibold">${escapeHtml(p.kategori_doa)}</span>
+                                            <span class="bg-slate-200 text-slate-700 text-[10px] px-2 py-0.5 rounded">${escapeHtml(p.status_privasi)}</span>
+                                            <span class="text-[10px] font-bold ${p.status_approval === 'Approved' ? 'text-emerald-600' : 'text-amber-600'}">Status: ${escapeHtml(p.status_approval || 'Pending')}</span>
                                         </div>
-                                        <p class="text-xs text-slate-800 font-medium italic">"${p.isi_doa}"</p>
-                                        <p class="text-[10px] text-slate-500">Pengirim: <strong>${p.nama_pengirim}</strong> &bull; ${new Date(p.timestamp).toLocaleDateString('id-ID', {day: 'numeric', month: 'short', year: 'numeric'})}</p>
+                                        <p class="text-xs text-slate-800 font-medium italic">"${escapeHtml(p.isi_doa)}"</p>
+                                        <p class="text-[10px] text-slate-500">Pengirim: <strong>${escapeHtml(p.nama_pengirim)}</strong> &bull; ${new Date(p.timestamp).toLocaleDateString('id-ID', {day: 'numeric', month: 'short', year: 'numeric'})}</p>
                                     </div>
                                     <div>
                                         ${p.status_approval === 'Approved' ? `
-                                            <button onclick="takedownPrayer('${p.id}')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition">Arsipkan</button>
+                                            <button onclick="takedownPrayer('${escapeJsAttr(p.id)}')" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition">Arsipkan</button>
                                         ` : p.status_privasi === 'Publik' ? `
-                                            <button onclick="approvePrayer('${p.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition">Setujui Tayang</button>
+                                            <button onclick="approvePrayer('${escapeJsAttr(p.id)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition">Setujui Tayang</button>
                                         ` : `<span class="text-[11px] text-slate-400 font-medium">Rahasia</span>`}
                                     </div>
                                 </div>
@@ -640,49 +717,41 @@
                     </div>
                 `;
             } catch (err) {
-                area.innerHTML = `<p class="text-center text-rose-500 text-sm py-10">Gagal memuat data doa.</p>`;
+                area.innerHTML = `<p class="text-center text-rose-500 text-sm py-10">Gagal memuat data doa: ${escapeHtml(err.message)}</p>`;
             }
         }
 
         async function approvePrayer(prayerId) {
             const admin = getActiveAdminSession();
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify({ 
-                        action: "approvePrayer", 
-                        prayer_id: prayerId, 
-                        admin_id: admin.id,
-                        admin_nama: admin.nama,
-                        catatan_log: "Menyetujui (Approve) kotak doa tayang ke publik."
-                    })
+                const result = await fetchGasPost({
+                    action: "approvePrayer",
+                    prayer_id: prayerId,
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    catatan_log: "Menyetujui (Approve) kotak doa tayang ke publik."
                 });
-                const result = await parseGasResponse(res);
                 alert(result.message || "Doa disetujui tayang.");
                 loadPrayerData();
             } catch (err) {
-                alert("Gagal menyetujui doa: " + err);
+                alert("Gagal menyetujui doa: " + err.message);
             }
         }
 
         async function takedownPrayer(prayerId) {
             const admin = getActiveAdminSession();
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify({ 
-                        action: "takedownPrayer", 
-                        prayer_id: prayerId, 
-                        admin_id: admin.id,
-                        admin_nama: admin.nama,
-                        catatan_log: "Menurunkan (Takedown) kotak doa dari publik."
-                    })
+                const result = await fetchGasPost({
+                    action: "takedownPrayer",
+                    prayer_id: prayerId,
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    catatan_log: "Menurunkan (Takedown) kotak doa dari publik."
                 });
-                const result = await parseGasResponse(res);
                 alert(result.message || "Doa berhasil diarsipkan.");
                 loadPrayerData();
             } catch (err) {
-                alert("Gagal melakukan takedown doa: " + err);
+                alert("Gagal melakukan takedown doa: " + err.message);
             }
         }
 
@@ -693,8 +762,7 @@
             area.innerHTML = `<p class="text-center text-sm text-slate-400 py-10">Memuat data donasi...</p>`;
 
             try {
-                const res = await fetch(`${SCRIPT_URL}?action=getAdminDonations`);
-                const result = await res.json();
+                const result = await fetchGasGet("getAdminDonations");
                 const donations = result.donations || [];
                 lastDonationCount = donations.length;
 
@@ -713,19 +781,19 @@
                                     <div class="bg-slate-50 border border-slate-200 p-3.5 rounded-xl flex justify-between items-center w-full">
                                         <div class="space-y-0.5">
                                             <div class="flex items-center gap-2">
-                                                <h4 class="text-xs font-bold text-slate-900">${d.nama_donatur}</h4>
-                                                <span class="bg-slate-200 text-slate-700 text-[9px] px-2 py-0.5 rounded">${d.jenis_donasi || 'Transfer'}</span>
-                                                <span class="text-[10px] font-bold ${d.status_approval === 'Approved' ? 'text-emerald-600' : 'text-amber-600'}">${d.status_approval || 'Pending'}</span>
+                                                <h4 class="text-xs font-bold text-slate-900">${escapeHtml(d.nama_donatur)}</h4>
+                                                <span class="bg-slate-200 text-slate-700 text-[9px] px-2 py-0.5 rounded">${escapeHtml(d.jenis_donasi || 'Transfer')}</span>
+                                                <span class="text-[10px] font-bold ${d.status_approval === 'Approved' ? 'text-emerald-600' : 'text-amber-600'}">${escapeHtml(d.status_approval || 'Pending')}</span>
                                             </div>
-                                            <p class="text-[11px] text-slate-600">Peruntukan: <strong class="text-slate-800">${d.keterangan}</strong></p>
+                                            <p class="text-[11px] text-slate-600">Peruntukan: <strong class="text-slate-800">${escapeHtml(d.keterangan)}</strong></p>
                                             <p class="text-[10px] text-slate-400">${new Date(d.tanggal).toLocaleDateString('id-ID', {day: 'numeric', month: 'short', year: 'numeric'})}</p>
                                         </div>
                                         <div class="text-right flex flex-col items-end gap-1.5">
-                                            <span class="text-xs font-bold text-emerald-600">${isNaN(d.nominal) ? d.nominal : 'Rp ' + Number(d.nominal).toLocaleString('id-ID')}</span>
+                                            <span class="text-xs font-bold text-emerald-600">${isNaN(d.nominal) ? escapeHtml(d.nominal) : 'Rp ' + Number(d.nominal).toLocaleString('id-ID')}</span>
                                             ${d.status_approval === 'Approved' ? `
-                                                <button onclick="takedownDonation('${d.id}')" class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition">Arsipkan</button>
+                                                <button onclick="takedownDonation('${escapeJsAttr(d.id)}')" class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition">Arsipkan</button>
                                             ` : `
-                                                <button onclick="approveDonation('${d.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition">Setujui</button>
+                                                <button onclick="approveDonation('${escapeJsAttr(d.id)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition">Setujui</button>
                                             `}
                                         </div>
                                     </div>
@@ -734,49 +802,41 @@
                     </div>
                 `;
             } catch (err) {
-                area.innerHTML = `<p class="text-center text-rose-500 text-sm py-10">Gagal memuat data donasi.</p>`;
+                area.innerHTML = `<p class="text-center text-rose-500 text-sm py-10">Gagal memuat data donasi: ${escapeHtml(err.message)}</p>`;
             }
         }
 
         async function approveDonation(donationId) {
             const admin = getActiveAdminSession();
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify({ 
-                        action: "approveDonation", 
-                        donation_id: donationId, 
-                        admin_id: admin.id,
-                        admin_nama: admin.nama,
-                        catatan_log: "Menyetujui (Approve) data donasi masuk."
-                    })
+                const result = await fetchGasPost({
+                    action: "approveDonation",
+                    donation_id: donationId,
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    catatan_log: "Menyetujui (Approve) data donasi masuk."
                 });
-                const result = await parseGasResponse(res);
                 alert(result.message || "Donasi disetujui.");
                 loadDonationAdmin();
             } catch (err) {
-                alert("Gagal menyetujui donasi: " + err);
+                alert("Gagal menyetujui donasi: " + err.message);
             }
         }
 
         async function takedownDonation(donationId) {
             const admin = getActiveAdminSession();
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify({ 
-                        action: "takedownDonation", 
-                        donation_id: donationId, 
-                        admin_id: admin.id,
-                        admin_nama: admin.nama,
-                        catatan_log: "Menurunkan (Takedown) data donasi."
-                    })
+                const result = await fetchGasPost({
+                    action: "takedownDonation",
+                    donation_id: donationId,
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    catatan_log: "Menurunkan (Takedown) data donasi."
                 });
-                const result = await parseGasResponse(res);
                 alert(result.message || "Donasi berhasil diarsipkan.");
                 loadDonationAdmin();
             } catch (err) {
-                alert("Gagal menurunkan donasi: " + err);
+                alert("Gagal menurunkan donasi: " + err.message);
             }
         }
 
@@ -825,28 +885,22 @@
             }
 
             const admin = getActiveAdminSession();
-            const data = {
-                action: "addDonation",
-                admin_id: admin.id,
-                admin_nama: admin.nama,
-                catatan_log: "Input manual donasi baru & approve",
-                nama_donatur: document.getElementById("donNama").value.trim(),
-                jenis_donasi: document.getElementById("donJenis").value,
-                nominal: document.getElementById("donNominal").value.trim(),
-                keterangan: document.getElementById("donKet").value.trim(),
-                tanggal: new Date().toISOString()
-            };
-
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify(data)
+                const result = await fetchGasPost({
+                    action: "addDonation",
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    catatan_log: "Input manual donasi baru & approve",
+                    nama_donatur: document.getElementById("donNama").value.trim(),
+                    jenis_donasi: document.getElementById("donJenis").value,
+                    nominal: document.getElementById("donNominal").value.trim(),
+                    keterangan: document.getElementById("donKet").value.trim(),
+                    tanggal: new Date().toISOString()
                 });
-                const result = await parseGasResponse(res);
                 alert(result.message || "Donasi berhasil disimpan.");
                 loadDonationAdmin();
             } catch (err) {
-                alert("Gagal menyimpan data donasi: " + err);
+                alert("Gagal menyimpan data donasi: " + err.message);
                 if (btn) {
                     btn.disabled = false;
                     btn.innerText = "Simpan & Langsung Setujui Donasi";
@@ -854,17 +908,16 @@
             }
         }
 
-        // --- 6. KELOLA KEGIATAN (DENGAN LIST, EDIT & HAPUS) ---
+        // --- 6. KELOLA KEGIATAN (AUTO-HAPUS LEWAT TANGGAL, LIST, EDIT & HAPUS) ---
         async function loadEventForm() {
             const area = document.getElementById("adminContentArea");
             area.innerHTML = `
                 <div class="space-y-6 w-full">
-                    <!-- BAGIAN 1: DAFTAR KEGIATAN YANG SUDAH ADA -->
                     <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm w-full space-y-4">
                         <div class="flex justify-between items-center">
                             <div>
                                 <h3 class="font-bold text-sm text-slate-900">Daftar Agenda Kegiatan Tersimpan</h3>
-                                <p class="text-xs text-slate-500">Kelola, ubah, atau hapus agenda kegiatan gereja.</p>
+                                <p class="text-xs text-slate-500">Agenda yang sudah melewati tanggal pelaksanaan akan otomatis dihapus.</p>
                             </div>
                             <button type="button" onclick="fetchEventsForAdmin()" class="text-xs text-purple-600 font-bold hover:underline">🔄 Muat Ulang</button>
                         </div>
@@ -873,7 +926,6 @@
                         <div id="eventsListWrapper" class="space-y-3 hidden max-h-[300px] overflow-y-auto"></div>
                     </div>
 
-                    <!-- BAGIAN 2: FORM TAMBAH / EDIT AGENDA KEGIATAN -->
                     <div class="bg-slate-900 p-6 rounded-2xl border border-slate-800 shadow-xl w-full">
                         <div class="flex justify-between items-center mb-1">
                             <h3 class="font-bold text-sm text-slate-100" id="formEventTitle">Tambah Agenda Kegiatan Baru</h3>
@@ -913,6 +965,68 @@
             fetchEventsForAdmin();
         }
 
+        async function deleteEventRequest(ev) {
+            const admin = getActiveAdminSession();
+            const eventId = String(ev.id || "");
+            const actionCandidates = ["deleteEvent", "removeEvent", "hapusEvent", "deleteAgenda", "removeAgenda"];
+            let lastError = null;
+
+            for (const act of actionCandidates) {
+                try {
+                    const result = await fetchGasPost({
+                        action: act,
+                        event_id: eventId,
+                        id: eventId,
+                        nama_kegiatan: ev.nama_kegiatan || "",
+                        tanggal: ev.tanggal || "",
+                        admin_id: admin.id,
+                        admin_nama: admin.nama,
+                        catatan_log: `Auto-hapus agenda lewat tanggal: ${ev.nama_kegiatan || eventId}`
+                    });
+                    const msg = String(result?.message || "");
+                    if (/unknown action/i.test(msg)) {
+                        lastError = msg;
+                        continue;
+                    }
+                    return { ok: true };
+                } catch (err) {
+                    lastError = err.message;
+                }
+            }
+            return { ok: false, error: lastError };
+        }
+
+        async function purgeExpiredEvents(events) {
+            const expired = events.filter(ev => {
+                if (!isEventExpired(ev.tanggal)) return false;
+                const key = `${ev.id || ""}::${ev.nama_kegiatan || ""}::${formatDateInputValue(ev.tanggal)}`;
+                if (purgedEventKeys.has(key)) return false;
+                purgedEventKeys.add(key);
+                return true;
+            });
+
+            if (expired.length === 0) return { deletedCount: 0, remaining: events };
+
+            let deletedCount = 0;
+            const failedKeys = new Set();
+            for (const ev of expired) {
+                const res = await deleteEventRequest(ev);
+                if (res.ok) deletedCount++;
+                else failedKeys.add(`${ev.id || ""}::${ev.nama_kegiatan || ""}::${formatDateInputValue(ev.tanggal)}`);
+            }
+
+            const remaining = events.filter(ev => {
+                if (!isEventExpired(ev.tanggal)) return true;
+                const key = `${ev.id || ""}::${ev.nama_kegiatan || ""}::${formatDateInputValue(ev.tanggal)}`;
+                return failedKeys.has(key);
+            });
+
+            if (deletedCount > 0) {
+                showToastBanner(`🗑️ ${deletedCount} agenda kegiatan lewat tanggal otomatis dihapus.`);
+            }
+            return { deletedCount, remaining };
+        }
+
         async function fetchEventsForAdmin() {
             const loadingEl = document.getElementById("eventsListLoading");
             const wrapper = document.getElementById("eventsListWrapper");
@@ -920,20 +1034,20 @@
                 loadingEl.classList.remove("hidden");
                 loadingEl.innerText = "Memuat daftar kegiatan...";
             }
-            if (wrapper) wrapper.classList.add("hidden");
+            wrapper?.classList.add("hidden");
 
             try {
-                const res = await fetch(`${SCRIPT_URL}?action=getEvents`);
-                const result = await res.json();
-                const events = result.events || result.data || [];
+                const result = await fetchGasGet("getEvents");
+                const rawEvents = result.events || result.data || [];
+                const { remaining: events } = await purgeExpiredEvents(rawEvents);
                 window.eventsCacheList = events;
 
-                if (loadingEl) loadingEl.classList.add("hidden");
+                loadingEl?.classList.add("hidden");
                 if (!wrapper) return;
                 wrapper.classList.remove("hidden");
 
                 if (events.length === 0) {
-                    wrapper.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Belum ada agenda kegiatan tersimpan.</p>`;
+                    wrapper.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Belum ada agenda kegiatan aktif tersimpan.</p>`;
                     return;
                 }
 
@@ -942,19 +1056,19 @@
                     return `
                         <div class="bg-slate-50 border border-slate-200 p-3.5 rounded-xl flex justify-between items-center gap-3">
                             <div class="space-y-0.5 flex-1">
-                                <h4 class="text-xs font-bold text-slate-900">${ev.nama_kegiatan || "-"}</h4>
-                                <p class="text-[11px] text-slate-600">📅 ${formattedTgl} ${ev.waktu ? '• ⏰ ' + ev.waktu : ''} • 📍 ${ev.lokasi || '-'}</p>
-                                ${ev.keterangan ? `<p class="text-[10px] text-slate-500 italic">"${ev.keterangan}"</p>` : ''}
+                                <h4 class="text-xs font-bold text-slate-900">${escapeHtml(ev.nama_kegiatan || "-")}</h4>
+                                <p class="text-[11px] text-slate-600">📅 ${escapeHtml(formattedTgl)} ${ev.waktu ? '• ⏰ ' + escapeHtml(ev.waktu) : ''} • 📍 ${escapeHtml(ev.lokasi || '-')}</p>
+                                ${ev.keterangan ? `<p class="text-[10px] text-slate-500 italic">"${escapeHtml(ev.keterangan)}"</p>` : ''}
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
-                                <button type="button" onclick="prepareEditEvent('${String(ev.id || '')}')" class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition">✏️ Edit</button>
-                                <button type="button" onclick="deleteEvent('${String(ev.id || '')}')" class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition">🗑️ Hapus</button>
+                                <button type="button" onclick="prepareEditEvent('${escapeJsAttr(ev.id || '')}')" class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition">✏️ Edit</button>
+                                <button type="button" onclick="deleteEvent('${escapeJsAttr(ev.id || '')}')" class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition">🗑️ Hapus</button>
                             </div>
                         </div>
                     `;
                 }).join('');
             } catch (err) {
-                if (loadingEl) loadingEl.innerText = "Gagal memuat daftar kegiatan.";
+                if (loadingEl) loadingEl.innerText = "Gagal memuat daftar kegiatan: " + err.message;
             }
         }
 
@@ -977,21 +1091,17 @@
         }
 
         function resetEventForm() {
-            const form = document.getElementById("formAddEvent");
-            if (form) form.reset();
+            document.getElementById("formAddEvent")?.reset();
             const editIdEl = document.getElementById("editEventId");
             if (editIdEl) editIdEl.value = "";
-            const titleEl = document.getElementById("formEventTitle");
-            if (titleEl) titleEl.innerText = "Tambah Agenda Kegiatan Baru";
-            const subEl = document.getElementById("formEventSubtitle");
-            if (subEl) subEl.innerText = "Masukkan detail jadwal acara atau kegiatan gereja.";
+            document.getElementById("formEventTitle") && (document.getElementById("formEventTitle").innerText = "Tambah Agenda Kegiatan Baru");
+            document.getElementById("formEventSubtitle") && (document.getElementById("formEventSubtitle").innerText = "Masukkan detail jadwal acara atau kegiatan gereja.");
             const btn = document.getElementById("btnSubmitEvent");
             if (btn) {
                 btn.disabled = false;
                 btn.innerText = "Simpan Kegiatan";
             }
-            const cancelBtn = document.getElementById("btnCancelEditEvent");
-            if (cancelBtn) cancelBtn.classList.add("hidden");
+            document.getElementById("btnCancelEditEvent")?.classList.add("hidden");
         }
 
         async function handleSaveEvent(e) {
@@ -1006,30 +1116,10 @@
             const lokasi = document.getElementById("evLokasi").value.trim();
             const keterangan = document.getElementById("evKet").value.trim();
 
-            if (!namaKegiatan || !tanggal) {
-                alert("Nama kegiatan dan tanggal wajib diisi.");
-                return;
-            }
+            if (!namaKegiatan || !tanggal) return alert("Nama kegiatan dan tanggal wajib diisi.");
 
             const admin = getActiveAdminSession();
-            const originalTarget = isEdit
-                ? ((window.eventsCacheList || []).find(ev => String(ev.id) === String(editId)) || {})
-                : {};
-
-            const basePayload = {
-                event_id: editId,
-                id: editId,
-                old_nama_kegiatan: originalTarget.nama_kegiatan || "",
-                old_tanggal: originalTarget.tanggal || "",
-                admin_id: admin.id,
-                admin_nama: admin.nama,
-                catatan_log: isEdit ? `Memperbarui agenda kegiatan: ${namaKegiatan}` : `Menambahkan agenda kegiatan baru: ${namaKegiatan}`,
-                nama_kegiatan: namaKegiatan,
-                tanggal: tanggal,
-                waktu: waktu,
-                lokasi: lokasi,
-                keterangan: keterangan
-            };
+            const originalTarget = isEdit ? ((window.eventsCacheList || []).find(ev => String(ev.id) === String(editId)) || {}) : {};
 
             if (btn) {
                 btn.disabled = true;
@@ -1037,64 +1127,35 @@
             }
 
             try {
-                const candidates = isEdit
-                    ? ["updateEvent", "editEvent", "addEvent"]
-                    : ["addEvent"];
+                const candidates = isEdit ? ["updateEvent", "editEvent", "addEvent"] : ["addEvent"];
                 let result = null;
-                let lastUnknownMsg = "";
-                let networkErr = null;
-
                 for (const act of candidates) {
-                    try {
-                        const res = await fetch(SCRIPT_URL, {
-                            method: "POST",
-                            headers: { "Content-Type": "text/plain;charset=utf-8" },
-                            body: JSON.stringify({ ...basePayload, action: act, is_edit: isEdit })
-                        });
-                        const parsed = await parseGasResponse(res);
-                        const msg = String(parsed && parsed.message ? parsed.message : "");
-
-                        if (/unknown action/i.test(msg)) {
-                            lastUnknownMsg = msg;
-                            continue;
-                        }
-                        result = parsed;
-                        networkErr = null;
-                        break;
-                    } catch (fetchErr) {
-                        networkErr = fetchErr;
-                    }
+                    const parsed = await fetchGasPost({
+                        action: act,
+                        is_edit: isEdit,
+                        event_id: editId,
+                        id: editId,
+                        old_nama_kegiatan: originalTarget.nama_kegiatan || "",
+                        old_tanggal: originalTarget.tanggal || "",
+                        admin_id: admin.id,
+                        admin_nama: admin.nama,
+                        catatan_log: isEdit ? `Memperbarui agenda kegiatan: ${namaKegiatan}` : `Menambahkan agenda kegiatan baru: ${namaKegiatan}`,
+                        nama_kegiatan: namaKegiatan,
+                        tanggal,
+                        waktu,
+                        lokasi,
+                        keterangan
+                    });
+                    if (/unknown action/i.test(String(parsed?.message || ""))) continue;
+                    result = parsed;
+                    break;
                 }
-
-                if (!result && networkErr) {
-                    await fetchEventsForAdmin();
-                    const updatedMatch = (window.eventsCacheList || []).find(ev =>
-                        (editId && String(ev.id) === String(editId)) ||
-                        (ev.nama_kegiatan === namaKegiatan && (!tanggal || String(ev.tanggal).indexOf(tanggal) === 0))
-                    );
-                    if (updatedMatch) {
-                        alert(isEdit ? "Agenda kegiatan berhasil diperbarui!" : "Agenda kegiatan berhasil disimpan!");
-                        resetEventForm();
-                        return;
-                    }
-                    throw new Error(
-                        "Koneksi ke Google Apps Script gagal (Failed to fetch). Pastikan deployment Web App GAS sudah disetel ke 'Anyone' (Siapa saja) dan versi terbaru sudah di-deploy."
-                    );
-                }
-
-                if (!result) {
-                    throw new Error(lastUnknownMsg || "Action simpan/edit agenda belum terdaftar di Google Apps Script.");
-                }
-
-                if (result.status === "error" || result.status === "failed") {
-                    throw new Error(result.message || "Server menolak penyimpanan kegiatan.");
-                }
-
+                if (!result) throw new Error("Action simpan/edit agenda belum terdaftar di GAS.");
                 alert(result.message || (isEdit ? "Agenda kegiatan berhasil diperbarui!" : "Agenda kegiatan berhasil disimpan!"));
                 resetEventForm();
                 await fetchEventsForAdmin();
             } catch (err) {
-                alert("Gagal menyimpan kegiatan: " + (err && err.message ? err.message : err));
+                alert("Gagal menyimpan kegiatan: " + err.message);
             } finally {
                 if (btn) {
                     btn.disabled = false;
@@ -1105,56 +1166,11 @@
 
         async function deleteEvent(eventId) {
             if (!confirm("Yakin ingin menghapus agenda kegiatan ini?")) return;
-            const admin = getActiveAdminSession();
-            const target = (window.eventsCacheList || []).find(e => String(e.id) === String(eventId)) || {};
-            const actionCandidates = ["deleteEvent", "removeEvent", "hapusEvent", "deleteAgenda", "removeAgenda"];
-            let lastError = null;
-            let deletedSuccess = false;
-
-            for (const act of actionCandidates) {
-                try {
-                    const res = await fetch(SCRIPT_URL, {
-                        method: "POST",
-                        body: JSON.stringify({
-                            action: act,
-                            event_id: eventId,
-                            id: eventId,
-                            nama_kegiatan: target.nama_kegiatan || "",
-                            tanggal: target.tanggal || "",
-                            admin_id: admin.id,
-                            admin_nama: admin.nama,
-                            catatan_log: `Menghapus agenda kegiatan: ${target.nama_kegiatan || eventId}`
-                        })
-                    });
-                    const result = await parseGasResponse(res);
-                    const msg = String(result && result.message ? result.message : "");
-
-                    if (/unknown action/i.test(msg)) {
-                        lastError = msg;
-                        continue;
-                    }
-                    if (result && (result.status === "error" || result.status === "failed")) {
-                        throw new Error(msg || "Server gagal menghapus kegiatan.");
-                    }
-
-                    deletedSuccess = true;
-                    break;
-                } catch (err) {
-                    lastError = err && err.message ? err.message : String(err);
-                }
-            }
-
+            const target = (window.eventsCacheList || []).find(e => String(e.id) === String(eventId)) || { id: eventId };
+            const res = await deleteEventRequest(target);
             await fetchEventsForAdmin();
-            const stillExists = (window.eventsCacheList || []).some(e =>
-                (eventId && String(e.id) === String(eventId)) ||
-                (target.nama_kegiatan && e.nama_kegiatan === target.nama_kegiatan && (!target.tanggal || String(e.tanggal).indexOf(String(target.tanggal)) === 0))
-            );
-
-            if (deletedSuccess || !stillExists) {
-                alert("Kegiatan berhasil dihapus.");
-            } else {
-                alert("Gagal menghapus kegiatan: " + (lastError || "Action hapus belum terdaftar di Google Apps Script."));
-            }
+            if (res.ok) alert("Kegiatan berhasil dihapus.");
+            else alert("Gagal menghapus kegiatan: " + (res.error || "Action hapus belum terdaftar di GAS."));
         }
 
         // --- 7. INPUT RENUNGAN ---
@@ -1185,9 +1201,7 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-slate-300 mb-1">Isi Pesan Renungan</label>
-                                <textarea id="inputRenungan" rows="6" required class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-slate-100 focus:border-purple-500 focus:outline-none" placeholder="Baris 1: Ketik Judul Renungan
-Ketik isi paragraf renungan...
-Baris Terakhir: Ketik Quote penutup"></textarea>
+                                <textarea id="inputRenungan" rows="6" required class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-slate-100 focus:border-purple-500 focus:outline-none" placeholder="Baris 1: Ketik Judul Renungan&#10;Ketik isi paragraf renungan...&#10;Baris Terakhir: Ketik Quote penutup"></textarea>
                             </div>
                             <button type="submit" id="btnSubmitRenungan" class="w-full bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold py-2.5 rounded-xl transition shadow-lg shadow-purple-600/30">
                                 Simpan ke Stok Renungan
@@ -1217,15 +1231,13 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                     </div>
                 </div>
             `;
-            
             document.getElementById("inputTanggal").valueAsDate = new Date();
             loadRenunganStock();
         }
       
         async function loadRenunganStock() {
             try {
-                const res = await fetch(`${SCRIPT_URL}?action=getAdminRenunganList`);
-                const result = await res.json();
+                const result = await fetchGasGet("getAdminRenunganList");
                 const list = result.renunganList || [];
                 window.renunganCacheList = list;
                 
@@ -1238,26 +1250,26 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                     return;
                 }
       
-                let reversedList = [...list].reverse();
+                const reversedList = [...list].reverse();
                 tbody.innerHTML = reversedList.map(item => {
-                    let displayDate = formatDateInputValue(item.tanggal) || item.tanggal;
+                    const displayDate = formatDateInputValue(item.tanggal) || item.tanggal;
                     return `
                         <tr class="hover:bg-slate-800/50 transition">
-                            <td class="p-3 font-bold text-purple-400 whitespace-nowrap">${displayDate}</td>
+                            <td class="p-3 font-bold text-purple-400 whitespace-nowrap">${escapeHtml(displayDate)}</td>
                             <td class="p-3">
-                                <div class="font-semibold text-slate-200">${item.ayat_harian}</div>
-                                <div class="text-[10px] text-slate-400 italic truncate max-w-xs">"${item.isi_ayat}"</div>
+                                <div class="font-semibold text-slate-200">${escapeHtml(item.ayat_harian)}</div>
+                                <div class="text-[10px] text-slate-400 italic truncate max-w-xs">"${escapeHtml(item.isi_ayat)}"</div>
                             </td>
-                            <td class="p-3 text-slate-400 text-[11px] truncate max-w-xs">${item.renungan}</td>
+                            <td class="p-3 text-slate-400 text-[11px] truncate max-w-xs">${escapeHtml(item.renungan)}</td>
                             <td class="p-3 text-center whitespace-nowrap space-x-1">
-                                <button onclick="prepareEditRenungan(${item.row_index})" class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow-md">✏️ Edit</button>
-                                <button onclick="makeActiveRenungan(${item.row_index}, '${displayDate}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-md">🚀 Tayangkan</button>
+                                <button onclick="prepareEditRenungan(${Number(item.row_index)})" class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold transition shadow-md">✏️ Edit</button>
+                                <button onclick="makeActiveRenungan(${Number(item.row_index)}, '${escapeJsAttr(displayDate)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-md">🚀 Tayangkan</button>
                             </td>
                         </tr>
                     `;
                 }).join('');
             } catch (err) {
-                document.getElementById("renunganStockLoading").innerText = "Gagal memuat daftar stok renungan.";
+                document.getElementById("renunganStockLoading").innerText = "Gagal memuat daftar stok renungan: " + err.message;
             }
         }
       
@@ -1290,21 +1302,17 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             if (!confirm(`Yakin ingin menayangkan renungan untuk tanggal ${tanggal}?`)) return;
             const admin = getActiveAdminSession();
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify({
-                        action: "setActiveRenungan",
-                        admin_id: admin.id,
-                        admin_nama: admin.nama,
-                        catatan_log: `Menayangkan renungan tanggal ${tanggal}`,
-                        row_index: rowIndex
-                    })
+                const result = await fetchGasPost({
+                    action: "setActiveRenungan",
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    catatan_log: `Menayangkan renungan tanggal ${tanggal}`,
+                    row_index: rowIndex
                 });
-                const result = await parseGasResponse(res);
                 alert(result.message || "Status tayang diperbarui.");
                 loadRenunganStock();
             } catch (err) {
-                alert("Gagal mengubah status tayang: " + err);
+                alert("Gagal mengubah status tayang: " + err.message);
             }
         }
       
@@ -1316,26 +1324,23 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             btn.disabled = true;
       
             const admin = getActiveAdminSession();
-            const payload = {
-                action: "addRenungan",
-                row_index: editIndex || undefined,
-                admin_id: admin.id,
-                admin_nama: admin.nama,
-                catatan_log: editIndex ? `Memperbarui renungan baris ${editIndex}` : "Input renungan baru",
-                tanggal: document.getElementById("inputTanggal").value,
-                ayat_harian: document.getElementById("inputAyatHarian").value,
-                isi_ayat: document.getElementById("inputIsiAyat").value,
-                renungan: document.getElementById("inputRenungan").value
-            };
-      
             try {
-                const res = await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(payload) });
-                const json = await parseGasResponse(res);
+                const json = await fetchGasPost({
+                    action: "addRenungan",
+                    row_index: editIndex || undefined,
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    catatan_log: editIndex ? `Memperbarui renungan baris ${editIndex}` : "Input renungan baru",
+                    tanggal: document.getElementById("inputTanggal").value,
+                    ayat_harian: document.getElementById("inputAyatHarian").value,
+                    isi_ayat: document.getElementById("inputIsiAyat").value,
+                    renungan: document.getElementById("inputRenungan").value
+                });
                 alert(json.message || "Berhasil disimpan!");
                 resetRenunganForm();
                 loadRenunganStock();
             } catch (err) {
-                alert("Gagal mengirim data: " + err);
+                alert("Gagal mengirim data: " + err.message);
             } finally {
                 btn.innerText = "Simpan ke Stok Renungan";
                 btn.disabled = false;
@@ -1348,8 +1353,7 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             area.innerHTML = `<p class="text-center text-sm text-slate-400 py-10">Memuat log aktivitas...</p>`;
 
             try {
-                const res = await fetch(`${SCRIPT_URL}?action=getActivityLogs`);
-                const result = await res.json();
+                const result = await fetchGasGet("getActivityLogs");
                 const logs = result.logs || [];
 
                 area.innerHTML = `
@@ -1370,9 +1374,9 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                                 <tbody class="divide-y divide-slate-200">
                                     ${logs.map(l => `
                                         <tr class="hover:bg-white transition">
-                                            <td class="p-3 whitespace-nowrap text-[10px] font-mono text-slate-500">${new Date(l.timestamp).toLocaleString('id-ID')}</td>
-                                            <td class="p-3 font-semibold text-slate-800">${l.admin_nama || '-'}</td>
-                                            <td class="p-3 text-slate-600">${l.catatan_log || '-'}</td>
+                                            <td class="p-3 whitespace-nowrap text-[10px] font-mono text-slate-500">${escapeHtml(new Date(l.timestamp).toLocaleString('id-ID'))}</td>
+                                            <td class="p-3 font-semibold text-slate-800">${escapeHtml(l.admin_nama || '-')}</td>
+                                            <td class="p-3 text-slate-600">${escapeHtml(l.catatan_log || '-')}</td>
                                         </tr>
                                     `).join('')}
                                 </tbody>
@@ -1381,13 +1385,14 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                     </div>
                 `;
             } catch (err) {
-                area.innerHTML = `<p class="text-center text-rose-500 text-sm">Gagal memuat log aktivitas.</p>`;
+                area.innerHTML = `<p class="text-center text-rose-500 text-sm">Gagal memuat log aktivitas: ${escapeHtml(err.message)}</p>`;
             }
         }
 
         // --- 9. LOGOUT ---
         function adminLogout() {
             if (pollInterval) clearInterval(pollInterval);
+            currentAdminSession = null;
             sessionStorage.removeItem("user_gereja");
             localStorage.removeItem("user_gereja");
             sessionStorage.removeItem("admin_gereja");
@@ -1425,22 +1430,19 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             btn.disabled = true;
             btn.innerText = "Mengirim...";
             try {
-                await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify({
-                        action: "sendBroadcast",
-                        target_type: "global",
-                        category: "Sekretariat",
-                        message: pesan,
-                        visibility: "Global",
-                        admin_id: admin.id,
-                        admin_nama: admin.nama
-                    })
+                await fetchGasPost({
+                    action: "sendBroadcast",
+                    target_type: "global",
+                    category: "Sekretariat",
+                    message: pesan,
+                    visibility: "Global",
+                    admin_id: admin.id,
+                    admin_nama: admin.nama
                 });
                 alert("Broadcast berhasil dikirim!");
                 document.getElementById("broadcastMessage").value = "";
             } catch (err) {
-                alert("Gagal kirim: " + err);
+                alert("Gagal kirim: " + err.message);
             } finally {
                 btn.disabled = false;
                 btn.innerText = "🚀 Kirim Broadcast Sekarang";
@@ -1474,10 +1476,7 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                         <div class="bg-emerald-950/60 border border-emerald-800/60 p-3.5 rounded-xl text-xs text-emerald-200 space-y-1.5">
                             <p class="font-bold text-emerald-100">ℹ️ Tips & Panduan Penting untuk Sekretariat:</p>
                             <p>• Format file wajib berjenis <b>PDF</b>.</p>
-                            <p>• <b>Aturan Penamaan File di Komputer (Rename sebelum upload):</b></p>
-                            <p class="pl-2">• Warta: Selalu gunakan nama tetap, cth: <code class="bg-emerald-900 px-1 py-0.5 rounded font-mono text-emerald-100">warta-terbaru.pdf</code></p>
-                            <p class="pl-2">• Liturgi: Selalu gunakan nama tetap, cth: <code class="bg-emerald-900 px-1 py-0.5 rounded font-mono text-emerald-100">liturgi-terbaru.pdf</code></p>
-                            <p>• <i>Dengan nama file yang konsisten setiap minggu, sistem GitHub akan otomatis menimpa file lama dan link jemaat dijamin tetap sama abadi tanpa berubah-ubah!</i></p>
+                            <p>• Warta: <code class="bg-emerald-900 px-1 py-0.5 rounded font-mono text-emerald-100">warta-terbaru.pdf</code> • Liturgi: <code class="bg-emerald-900 px-1 py-0.5 rounded font-mono text-emerald-100">liturgi-terbaru.pdf</code></p>
                         </div>
 
                         <form onsubmit="handleUploadDokumen(event)" class="space-y-3 w-full">
@@ -1520,16 +1519,13 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                     </div>
                 </div>
             `;
+            cekPilihanJudul("Warta Minggu Ini");
             fetchDocumentsForAdmin();
         }
 
         async function fetchDocumentsForAdmin() {
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify({ action: "getDaftarDokumen" })
-                });
-                const result = await res.json();
+                const result = await fetchGasPost({ action: "getDaftarDokumen" });
                 const docs = result.data || [];
 
                 document.getElementById("docsListLoading").classList.add("hidden");
@@ -1541,21 +1537,24 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                     return;
                 }
 
-                wrapper.innerHTML = docs.map((doc) => `
-                    <div class="bg-slate-50 border border-slate-200 p-3.5 rounded-xl flex justify-between items-center gap-3">
-                        <div class="space-y-0.5 flex-1">
-                            <span class="bg-purple-100 text-purple-800 text-[10px] px-2 py-0.5 rounded font-semibold">${doc.kategori || 'Dokumen'}</span>
-                            <h4 class="text-xs font-bold text-slate-900 mt-1">${doc.judul}</h4>
-                            <p class="text-[10px] text-slate-400">${doc.timestamp ? new Date(doc.timestamp).toLocaleString('id-ID') : ''}</p>
+                wrapper.innerHTML = docs.map((doc) => {
+                    const href = safeUrl(doc.url, "#");
+                    return `
+                        <div class="bg-slate-50 border border-slate-200 p-3.5 rounded-xl flex justify-between items-center gap-3">
+                            <div class="space-y-0.5 flex-1">
+                                <span class="bg-purple-100 text-purple-800 text-[10px] px-2 py-0.5 rounded font-semibold">${escapeHtml(doc.kategori || 'Dokumen')}</span>
+                                <h4 class="text-xs font-bold text-slate-900 mt-1">${escapeHtml(doc.judul)}</h4>
+                                <p class="text-[10px] text-slate-400">${doc.timestamp ? escapeHtml(new Date(doc.timestamp).toLocaleString('id-ID')) : ''}</p>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="bg-slate-900 hover:bg-slate-800 text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition">👁️ Lihat</a>
+                                <button onclick="deleteDokumen('${escapeJsAttr(doc.id || doc.judul)}')" class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition">🗑️ Hapus</button>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <a href="${doc.url}" target="_blank" class="bg-slate-900 hover:bg-slate-800 text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition">👁️ Lihat</a>
-                            <button onclick="deleteDokumen('${doc.id || doc.judul}')" class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold transition">🗑️ Hapus</button>
-                        </div>
-                    </div>
-                `).join('');
+                    `;
+                }).join('');
             } catch (err) {
-                document.getElementById("docsListLoading").innerText = "Gagal memuat daftar dokumen.";
+                document.getElementById("docsListLoading").innerText = "Gagal memuat daftar dokumen: " + err.message;
             }
         }
 
@@ -1563,21 +1562,17 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             if (!confirm("Yakin ingin menghapus dokumen arsip ini?")) return;
             const admin = getActiveAdminSession();
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify({
-                        action: "deleteDokumen",
-                        doc_id: docIdOrTitle,
-                        admin_id: admin.id,
-                        admin_nama: admin.nama,
-                        catatan_log: "Menghapus dokumen arsip: " + docIdOrTitle
-                    })
+                const result = await fetchGasPost({
+                    action: "deleteDokumen",
+                    doc_id: docIdOrTitle,
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    catatan_log: "Menghapus dokumen arsip: " + docIdOrTitle
                 });
-                const result = await parseGasResponse(res);
                 alert(result.message || "Dokumen berhasil dihapus.");
                 fetchDocumentsForAdmin();
             } catch (err) {
-                alert("Gagal menghapus dokumen: " + err);
+                alert("Gagal menghapus dokumen: " + err.message);
             }
         }
 
@@ -1617,15 +1612,11 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             const file = document.getElementById("upFile").files[0];
             if (!file) return alert("Pilih file!");
 
-            const judul = document.getElementById("upPilihanJudul").value === "Lainnya" 
-                ? document.getElementById("upJudulManual").value 
-                : document.getElementById("upPilihanJudul").value;
-
+            const judulChoice = document.getElementById("upPilihanJudul").value;
+            const judul = judulChoice === "Lainnya" ? document.getElementById("upJudulManual").value.trim() : judulChoice;
             const katSelect = document.getElementById("upPilihanKategori");
-            katSelect.disabled = false;
-            const kategori = katSelect.value === "Lainnya" 
-                ? document.getElementById("upKategoriManual").value 
-                : katSelect.value;
+            const katChoice = katSelect.value;
+            const kategori = katChoice === "Lainnya" ? document.getElementById("upKategoriManual").value.trim() : katChoice;
 
             btn.disabled = true;
             btn.innerText = "Mengunggah...";
@@ -1635,33 +1626,32 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             reader.onload = async function() {
                 try {
                     const admin = getActiveAdminSession();
-                    const res = await fetch(SCRIPT_URL, {
-                        method: "POST",
-                        body: JSON.stringify({
-                            action: "uploadDokumen",
-                            kategori, judul,
-                            fileName: file.name,
-                            mimeType: file.type,
-                            fileData: reader.result.split(',')[1],
-                            admin_id: admin.id,
-                            admin_nama: admin.nama
-                        })
+                    const result = await fetchGasPost({
+                        action: "uploadDokumen",
+                        kategori,
+                        judul,
+                        fileName: file.name,
+                        mimeType: file.type,
+                        fileData: String(reader.result || "").split(',')[1],
+                        admin_id: admin.id,
+                        admin_nama: admin.nama
                     });
-                    const result = await parseGasResponse(res);
                     alert(result.message || "Berhasil!");
                     loadUploadDokumenForm();
                 } catch (err) {
-                    alert("Gagal: " + err);
-                } finally {
+                    alert("Gagal: " + err.message);
                     btn.disabled = false;
                     btn.innerText = "🚀 Unggah ke GitHub Sekarang";
+                    cekPilihanJudul(judulChoice);
                 }
             };
         }
 
-        // --- 12. KELOLA JADWAL PELAYANAN (ROSTER) ---
+        // --- 12. KELOLA JADWAL PELAYANAN (ROSTER - KATEGORI TERSINKRONISASI) ---
         function loadRosterForm() {
             const area = document.getElementById("adminContentArea");
+            const categoryOptions = ROSTER_CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+
             area.innerHTML = `
                 <div class="space-y-6 w-full">
                     <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm w-full space-y-4">
@@ -1677,14 +1667,7 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                                 </select>
                                 <select id="filterKategori" onchange="applyRosterFilter()" class="w-full md:w-auto bg-slate-50 border border-slate-300 text-xs rounded-lg px-2 py-2 outline-none focus:ring-1 focus:ring-purple-500 text-slate-700 font-medium">
                                     <option value="Semua">Semua Kategori</option>
-                                    <option value="Konsistori">Konsistori</option>
-                                    <option value="Persembahan">Persembahan</option>
-                                    <option value="Kantoria/songLeader">Kantoria/SongLeader</option>
-                                    <option value="Organis">Organis</option>
-                                    <option value="Multimedia">Multimedia</option>
-                                    <option value="Slide lagu">Slide Lagu</option>
-                                    <option value="Penerima Tamu">Penerima Tamu</option>
-                                    <option value="Guru Sekolah Minggu">Guru Sekolah Minggu</option>
+                                    ${categoryOptions}
                                 </select>
                                 <button onclick="toggleRosterForm()" class="shrink-0 bg-slate-900 hover:bg-slate-800 text-white px-3 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1">
                                     ➕ Tambah
@@ -1713,8 +1696,7 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                             <div class="flex gap-2">
                                 <div class="flex-1">
                                     <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal</label>
-                                    <select id="rosTanggalPilihan" onchange="cekPilihanTanggal(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-sm text-slate-100 outline-none focus:border-purple-500">
-                                    </select>
+                                    <select id="rosTanggalPilihan" onchange="cekPilihanTanggal(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-sm text-slate-100 outline-none focus:border-purple-500"></select>
                                     <input type="date" id="rosTanggalManual" class="hidden mt-2 w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-sm text-slate-100 outline-none focus:border-purple-500">
                                 </div>
                                 <div class="flex-1">
@@ -1748,22 +1730,14 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                             <div>
                                 <label class="block text-xs font-semibold text-slate-300 mb-1">Kategori Tugas</label>
                                 <select id="rosKategori" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-sm text-slate-100 outline-none focus:border-purple-500">
-                                    <option value="Presbiter">Presbiter</option>
-                                    <option value="Kantoria">Kantoria</option>
-                                    <option value="Organis">Organis</option>
-                                    <option value="Multimedia">Multimedia</option>
-                                    <option value="Slide Lagu">Slide Lagu</option>
-                                    <option value="Penerima Tamu">Penerima Tamu</option>
-                                    <option value="Guru Sekolah Minggu">Guru Sekolah Minggu</option>
+                                    ${categoryOptions}
                                 </select>
                             </div>
                             
                             <div class="relative">
                                 <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Petugas</label>
                                 <input type="text" id="rosPetugas" required autocomplete="off" oninput="showPetugasSuggestions(this.value)" placeholder="Cth: Pnt. John, Jane Doe (Bisa pilih lebih dari 1)" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-sm text-slate-100 outline-none focus:border-purple-500">
-                                
-                                <div id="petugasSuggestionBox" class="absolute z-10 w-full bg-slate-800 border border-slate-700 rounded-lg mt-1 hidden max-h-48 overflow-y-auto shadow-xl">
-                                </div>
+                                <div id="petugasSuggestionBox" class="absolute z-10 w-full bg-slate-800 border border-slate-700 rounded-lg mt-1 hidden max-h-48 overflow-y-auto shadow-xl"></div>
                             </div>
                             
                             <button type="submit" id="btnSubmitRoster" class="w-full bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-xl font-bold text-xs transition shadow-lg mt-2">Simpan ke Data Roster</button>
@@ -1776,66 +1750,43 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
 
         function cekPilihanWaktu(val) {
             const inputManual = document.getElementById("rosWaktuManual");
-            if (val === "Lainnya") {
-                inputManual.classList.remove("hidden");
-                inputManual.required = true;
-            } else {
-                inputManual.classList.add("hidden");
-                inputManual.required = false;
-                inputManual.value = "";
-            }
+            inputManual.classList.toggle("hidden", val !== "Lainnya");
+            inputManual.required = val === "Lainnya";
+            if (val !== "Lainnya") inputManual.value = "";
         }
 
         function cekPilihanIbadah(val) {
             const inputManual = document.getElementById("rosIbadahManual");
-            if (val === "Lainnya") {
-                inputManual.classList.remove("hidden");
-                inputManual.required = true;
-            } else {
-                inputManual.classList.add("hidden");
-                inputManual.required = false;
-                inputManual.value = "";
-            }
+            inputManual.classList.toggle("hidden", val !== "Lainnya");
+            inputManual.required = val === "Lainnya";
+            if (val !== "Lainnya") inputManual.value = "";
         }
         
         function loadHariMingguBulanIni() {
             const select = document.getElementById("rosTanggalPilihan");
             if (!select) return;
-            
             const today = new Date();
             const year = today.getFullYear();
             const month = today.getMonth();
-            
             let html = "";
             const date = new Date(year, month, 1);
             while (date.getMonth() === month) {
                 if (date.getDay() === 0) {
                     const dd = String(date.getDate()).padStart(2, '0');
                     const mm = String(date.getMonth() + 1).padStart(2, '0');
-                    const yyyy = date.getFullYear();
-                    
-                    const valueTgl = `${yyyy}-${mm}-${dd}`; 
-                    const displayTgl = `Minggu, ${dd}/${mm}/${yyyy}`;
-                    
-                    html += `<option value="${valueTgl}">${displayTgl}</option>`;
+                    html += `<option value="${year}-${mm}-${dd}">Minggu, ${dd}/${mm}/${year}</option>`;
                 }
                 date.setDate(date.getDate() + 1);
             }
-            
             html += `<option value="Lainnya">Lainnya (Pilih Manual)</option>`;
             select.innerHTML = html;
         }
 
         function cekPilihanTanggal(val) {
             const inputManual = document.getElementById("rosTanggalManual");
-            if (val === "Lainnya") {
-                inputManual.classList.remove("hidden");
-                inputManual.required = true;
-            } else {
-                inputManual.classList.add("hidden");
-                inputManual.required = false;
-                inputManual.value = "";
-            }
+            inputManual.classList.toggle("hidden", val !== "Lainnya");
+            inputManual.required = val === "Lainnya";
+            if (val !== "Lainnya") inputManual.value = "";
         }
 
         function toggleRosterForm() {
@@ -1856,52 +1807,40 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             document.getElementById("rosterListWrapper").classList.add("hidden");
 
             try {
-                const res = await fetch(`${SCRIPT_URL}?action=getDutyRoster`);
-                const result = await res.json();
+                const result = await fetchGasGet("getDutyRoster");
                 window.rosterCacheList = result.data || [];
                 
                 const filterTanggal = document.getElementById("filterTanggal");
                 if (filterTanggal) {
-                    const uniqueDates = [...new Set(window.rosterCacheList.map(r => r.tanggal))];
-                    uniqueDates.sort((a, b) => new Date(a) - new Date(b));
+                    const uniqueDates = [...new Set(window.rosterCacheList.map(r => r.tanggal))].sort((a, b) => new Date(a) - new Date(b));
                     const currentSelected = filterTanggal.value;
-                    
                     let dateOptions = `<option value="Semua">Semua Tanggal</option>`;
                     uniqueDates.forEach(dateStr => {
                         const dateObj = new Date(dateStr);
                         const displayDate = !isNaN(dateObj) ? dateObj.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }) : dateStr;
-                        dateOptions += `<option value="${dateStr}">${displayDate}</option>`;
+                        dateOptions += `<option value="${escapeHtml(dateStr)}">${escapeHtml(displayDate)}</option>`;
                     });
-                    
                     filterTanggal.innerHTML = dateOptions;
-                    if (uniqueDates.includes(currentSelected)) {
-                        filterTanggal.value = currentSelected;
-                    }
+                    if (uniqueDates.includes(currentSelected)) filterTanggal.value = currentSelected;
                 }
-
                 applyRosterFilter();
             } catch (err) {
-                document.getElementById("rosterListLoading").innerText = "Gagal memuat daftar roster.";
+                document.getElementById("rosterListLoading").innerText = "Gagal memuat daftar roster: " + err.message;
             }
         }
 
         function applyRosterFilter() {
-            const filterKat = document.getElementById("filterKategori").value;
+            const filterKat = document.getElementById("filterKategori").value.toLowerCase();
             const filterTgl = document.getElementById("filterTanggal").value;
             const wrapper = document.getElementById("rosterListWrapper");
             
             document.getElementById("rosterListLoading").classList.add("hidden");
             wrapper.classList.remove("hidden");
 
-            let filteredData = window.rosterCacheList || [];
-            
-            if (filterKat !== "Semua") {
-                filteredData = filteredData.filter(r => r.kategori_tugas === filterKat);
-            }
-            
-            if (filterTgl !== "Semua") {
-                filteredData = filteredData.filter(r => r.tanggal === filterTgl);
-            }
+            const filteredData = (window.rosterCacheList || []).filter(r =>
+                (filterKat === "semua" || String(r.kategori_tugas || "").toLowerCase() === filterKat) &&
+                (filterTgl === "Semua" || r.tanggal === filterTgl)
+            );
 
             if (filteredData.length === 0) {
                 wrapper.innerHTML = `<p class="text-xs text-slate-400 text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-300">Tidak ada jadwal petugas untuk filter yang dipilih.</p>`;
@@ -1910,26 +1849,21 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
 
             wrapper.innerHTML = filteredData.map(r => {
                 const dateObj = new Date(r.tanggal);
-                const formatTgl = !isNaN(dateObj) 
-                    ? dateObj.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })
-                    : r.tanggal;
-
+                const formatTgl = !isNaN(dateObj) ? dateObj.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }) : r.tanggal;
                 return `
-                <div class="bg-slate-50 border border-slate-200 p-3.5 rounded-xl flex justify-between items-center gap-3 hover:border-purple-300 transition">
-                    <div class="space-y-0.5 flex-1">
-                        <h4 class="text-xs font-bold text-slate-900">${r.jenis_ibadah}</h4>
-                        <p class="text-[11px] text-slate-600">📅 ${formatTgl} • ⏰ ${r.waktu}</p>
-                        <p class="text-[11px] text-slate-800 mt-1.5">
-                            <span class="bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded mr-1 font-semibold">${r.kategori_tugas}</span> 
-                            <span class="font-medium">${r.nama_petugas}</span>
-                        </p>
+                    <div class="bg-slate-50 border border-slate-200 p-3.5 rounded-xl flex justify-between items-center gap-3 hover:border-purple-300 transition">
+                        <div class="space-y-0.5 flex-1">
+                            <h4 class="text-xs font-bold text-slate-900">${escapeHtml(r.jenis_ibadah)}</h4>
+                            <p class="text-[11px] text-slate-600">📅 ${escapeHtml(formatTgl)} • ⏰ ${escapeHtml(r.waktu)}</p>
+                            <p class="text-[11px] text-slate-800 mt-1.5">
+                                <span class="bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded mr-1 font-semibold">${escapeHtml(r.kategori_tugas)}</span> 
+                                <span class="font-medium">${escapeHtml(r.nama_petugas)}</span>
+                            </p>
+                        </div>
+                        <div class="shrink-0">
+                            <button onclick="prepareEditRoster('${escapeJsAttr(r.id)}')" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-[10px] font-semibold transition flex items-center gap-1 shadow-sm">✏️ Edit</button>
+                        </div>
                     </div>
-                    <div class="shrink-0">
-                        <button onclick="prepareEditRoster('${r.id}')" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-[10px] font-semibold transition flex items-center gap-1 shadow-sm">
-                            ✏️ Edit
-                        </button>
-                    </div>
-                </div>
                 `;
             }).join('');
         }
@@ -1937,15 +1871,7 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
         function setDropdownOrManual(selectId, manualId, value) {
             const select = document.getElementById(selectId);
             const manual = document.getElementById(manualId);
-            let matchFound = false;
-
-            for (let i = 0; i < select.options.length; i++) {
-                if (select.options[i].value === value && value !== "Lainnya") {
-                    matchFound = true;
-                    break;
-                }
-            }
-
+            const matchFound = Array.from(select.options).some(opt => opt.value === value && value !== "Lainnya");
             if (matchFound) {
                 select.value = value;
                 manual.classList.add("hidden");
@@ -1960,7 +1886,6 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
         function prepareEditRoster(rosterId) {
             const target = (window.rosterCacheList || []).find(r => r.id === rosterId);
             if (!target) return alert("Data jadwal tidak ditemukan.");
-
             const formContainer = document.getElementById("rosterFormContainer");
             formContainer.classList.remove("hidden");
             loadHariMingguBulanIni();
@@ -1968,7 +1893,6 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             document.getElementById("editRosterId").value = target.id;
             document.getElementById("rosKategori").value = target.kategori_tugas || "Presbiter";
             document.getElementById("rosPetugas").value = target.nama_petugas || "";
-
             setDropdownOrManual("rosTanggalPilihan", "rosTanggalManual", formatDateInputValue(target.tanggal) || target.tanggal || "");
             setDropdownOrManual("rosWaktuPilihan", "rosWaktuManual", target.waktu || "");
             setDropdownOrManual("rosIbadahPilihan", "rosIbadahManual", target.jenis_ibadah || "");
@@ -1977,18 +1901,15 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             document.getElementById("formRosterSubtitle").innerText = "Perbarui detail jadwal yang sudah ada.";
             document.getElementById("btnSubmitRoster").innerText = "Perbarui Jadwal";
             document.getElementById("btnCancelEditRoster").classList.remove("hidden");
-            
             formContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
         function resetRosterForm() {
             document.getElementById("formAddRoster").reset();
             document.getElementById("editRosterId").value = "";
-            
             cekPilihanTanggal("");
-            cekPilihanWaktu(""); 
+            cekPilihanWaktu("");
             cekPilihanIbadah("");
-
             document.getElementById("formRosterTitle").innerText = "Input Roster Pelayanan";
             document.getElementById("formRosterSubtitle").innerText = "Tambahkan jadwal tugas jemaat ke dalam Sheet Roster.";
             document.getElementById("btnSubmitRoster").innerText = "Simpan ke Data Roster";
@@ -2001,51 +1922,33 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             const btn = document.getElementById("btnSubmitRoster");
             const editId = document.getElementById("editRosterId").value;
 
-            const finalTanggal = document.getElementById("rosTanggalPilihan").value === "Lainnya" 
-                ? document.getElementById("rosTanggalManual").value 
-                : document.getElementById("rosTanggalPilihan").value;
+            const finalTanggal = document.getElementById("rosTanggalPilihan").value === "Lainnya" ? document.getElementById("rosTanggalManual").value : document.getElementById("rosTanggalPilihan").value;
+            let finalWaktu = document.getElementById("rosWaktuPilihan").value === "Lainnya" ? document.getElementById("rosWaktuManual").value : document.getElementById("rosWaktuPilihan").value;
+            if (!finalWaktu.toUpperCase().includes("WITA") && !finalWaktu.toUpperCase().includes("WIB")) finalWaktu += " WITA";
+            const finalIbadah = document.getElementById("rosIbadahPilihan").value === "Lainnya" ? document.getElementById("rosIbadahManual").value : document.getElementById("rosIbadahPilihan").value;
 
-            let finalWaktu = document.getElementById("rosWaktuPilihan").value === "Lainnya" 
-                ? document.getElementById("rosWaktuManual").value 
-                : document.getElementById("rosWaktuPilihan").value;
-                
-            if (!finalWaktu.toUpperCase().includes("WITA") && !finalWaktu.toUpperCase().includes("WIB")) {
-                finalWaktu = finalWaktu + " WITA"; 
-            }
-                
-            const finalIbadah = document.getElementById("rosIbadahPilihan").value === "Lainnya" 
-                ? document.getElementById("rosIbadahManual").value 
-                : document.getElementById("rosIbadahPilihan").value;
-            
             btn.disabled = true;
             btn.innerText = "Menyimpan ke Database...";
 
-            const payload = {
-                action: editId ? "updateRoster" : "addRoster",
-                roster_id: editId,
-                admin_id: admin.id,
-                admin_nama: admin.nama,
-                catatan_log: editId ? `Mengedit roster: ${document.getElementById("rosPetugas").value}` : `Menginput roster baru`,
-                timestamp: new Date().toISOString(),
-                tanggal: finalTanggal,
-                waktu: finalWaktu,
-                jenis_ibadah: finalIbadah,
-                kategori_tugas: document.getElementById("rosKategori").value,
-                nama_petugas: document.getElementById("rosPetugas").value
-            };
-
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify(payload)
+                const result = await fetchGasPost({
+                    action: editId ? "updateRoster" : "addRoster",
+                    roster_id: editId,
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    catatan_log: editId ? `Mengedit roster: ${document.getElementById("rosPetugas").value}` : `Menginput roster baru`,
+                    timestamp: new Date().toISOString(),
+                    tanggal: finalTanggal,
+                    waktu: finalWaktu,
+                    jenis_ibadah: finalIbadah,
+                    kategori_tugas: document.getElementById("rosKategori").value,
+                    nama_petugas: document.getElementById("rosPetugas").value
                 });
-                const result = await parseGasResponse(res);
                 alert(result.message || "Data berhasil disimpan!");
-                
                 toggleRosterForm();
                 fetchRosterForAdmin();
             } catch (err) {
-                alert("Gagal menyimpan roster: " + err);
+                alert("Gagal menyimpan roster: " + err.message);
             } finally {
                 btn.disabled = false;
                 btn.innerText = "Simpan ke Data Roster";
@@ -2055,10 +1958,9 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
         async function fetchAllJemaatForSuggestions() {
             if (allJemaatCache.length > 0) return;
             try {
-                const res = await fetch(`${SCRIPT_URL}?action=getAllUsers`);
-                const result = await res.json();
+                const result = await fetchGasGet("getAllUsers");
                 if (result.status === "success" && Array.isArray(result.users)) {
-                    allJemaatCache = result.users.map(u => u.nama_lengkap).filter(Boolean); 
+                    allJemaatCache = result.users.map(u => u.nama_lengkap).filter(Boolean);
                 }
             } catch (err) {
                 console.error("Gagal memuat data jemaat untuk sugesti:", err);
@@ -2069,21 +1971,12 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             const suggestionBox = document.getElementById("petugasSuggestionBox");
             const namesArray = inputValue.split(',');
             const currentQuery = namesArray[namesArray.length - 1].trim();
-            
-            if (!currentQuery) {
-                suggestionBox.classList.add("hidden");
-                return;
-            }
+            if (!currentQuery) return suggestionBox.classList.add("hidden");
 
-            const matches = allJemaatCache.filter(nama => 
-                nama.toLowerCase().includes(currentQuery.toLowerCase())
-            );
-
+            const matches = allJemaatCache.filter(nama => nama.toLowerCase().includes(currentQuery.toLowerCase()));
             if (matches.length > 0) {
                 suggestionBox.innerHTML = matches.map(nama => `
-                    <div onclick="selectPetugasSuggestion('${nama.replace(/'/g, "\\'")}')" class="px-3 py-2 text-sm text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer border-b border-slate-700/50 last:border-0 transition-colors">
-                        ${nama}
-                    </div>
+                    <div onclick="selectPetugasSuggestion('${escapeJsAttr(nama)}')" class="px-3 py-2 text-sm text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer border-b border-slate-700/50 last:border-0 transition-colors">${escapeHtml(nama)}</div>
                 `).join('');
                 suggestionBox.classList.remove("hidden");
             } else {
@@ -2093,11 +1986,10 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
 
         function selectPetugasSuggestion(nama) {
             const input = document.getElementById("rosPetugas");
-            const currentVal = input.value;
-            const namesArray = currentVal.split(',');
-            namesArray.pop(); 
+            const namesArray = input.value.split(',');
+            namesArray.pop();
             namesArray.push(" " + nama);
-            input.value = namesArray.join(',').replace(/^,?\s*/, '') + ", "; 
+            input.value = namesArray.join(',').replace(/^,?\s*/, '') + ", ";
             document.getElementById("petugasSuggestionBox").classList.add("hidden");
             input.focus();
         }
@@ -2116,21 +2008,14 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                 const formData = new FormData();
                 formData.append("image", file);
                 try {
-                    const response = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
-                        method: "POST",
-                        body: formData
-                    });
+                    const response = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, { method: "POST", body: formData });
                     const result = await response.json();
-                    if (result.success) {
-                        return result.data.url.replace("://i.ibb.co/", "://i.ibb.co.com/");
-                    }
-                    return null;
+                    return result.success ? result.data.url.replace("://i.ibb.co/", "://i.ibb.co.com/") : null;
                 } catch (err) {
                     return null;
                 }
             });
-            const uploadedUrls = await Promise.all(uploadPromises);
-            return uploadedUrls.filter(url => url !== null);
+            return (await Promise.all(uploadPromises)).filter(Boolean);
         }
 
         function loadUploadGaleriForm() {
@@ -2145,7 +2030,6 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                             </div>
                             <button onclick="loadUploadGaleriForm()" class="text-xs text-purple-400 font-bold hover:underline">🔄 Muat Ulang</button>
                         </div>
-                        
                         <div id="galleryAdminLoading" class="text-xs text-slate-400 py-6 text-center">Memuat daftar galeri foto...</div>
                         <div id="galleryAdminGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 hidden max-h-[350px] overflow-y-auto pr-1"></div>
                     </div>
@@ -2160,12 +2044,10 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                         <form id="formUploadGaleri" onsubmit="handleUploadGaleri(event)" class="space-y-4 w-full">
                             <input type="hidden" id="editGalleryId" value="">
                             <input type="hidden" id="existingImageUrl" value="">
-
                             <div>
                                 <label class="block text-xs font-semibold text-slate-300 mb-1">Judul Foto</label>
                                 <input type="text" id="galeriJudul" required placeholder="Cth: Ibadah Perayaan Natal Rayon 2" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-slate-100 outline-none focus:border-purple-500">
                             </div>
-
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-300 mb-1">Kategori</label>
@@ -2190,20 +2072,15 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                                     </select>
                                 </div>
                             </div>
-
                             <div>
                                 <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Foto</label>
                                 <input type="date" id="galeriTanggal" required class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm text-slate-100 outline-none focus:border-purple-500">
                             </div>
-
                             <div id="fileInputContainer">
                                 <label class="block text-xs font-semibold text-slate-300 mb-1">Pilih Berkas Gambar</label>
                                 <input type="file" id="galeriFile" accept="image/*" multiple required class="w-full text-xs text-slate-400 file:mr-4 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-white hover:file:bg-slate-700 cursor-pointer">
                             </div>
-
-                            <button type="submit" id="btnSubmitGaleri" class="w-full bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold py-3 rounded-xl transition shadow-lg shadow-purple-600/30">
-                                Unggah Foto & Simpan ke Galeri 🚀
-                            </button>
+                            <button type="submit" id="btnSubmitGaleri" class="w-full bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold py-3 rounded-xl transition shadow-lg shadow-purple-600/30">Unggah Foto & Simpan ke Galeri 🚀</button>
                         </form>
                     </div>
                 </div>
@@ -2218,8 +2095,8 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                         <div class="flex justify-between items-center w-full text-[11px] text-slate-400 px-1">
                             <span id="modalAdminPhotoMeta"></span>
                             <div class="flex gap-2">
-                                <button id="modalAdminEditBtn" onclick="" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg font-bold transition shadow-md">✏️ Edit</button>
-                                <button id="modalAdminDeleteBtn" onclick="" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg font-bold transition shadow-md">🗑️ Hapus</button>
+                                <button id="modalAdminEditBtn" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg font-bold transition shadow-md">✏️ Edit</button>
+                                <button id="modalAdminDeleteBtn" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg font-bold transition shadow-md">🗑️ Hapus</button>
                             </div>
                         </div>
                     </div>
@@ -2231,8 +2108,7 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
 
         async function fetchGalleryListForAdmin() {
             try {
-                const res = await fetch(`${SCRIPT_URL}?action=getGallery`);
-                const result = await res.json();
+                const result = await fetchGasGet("getGallery");
                 const photos = result.gallery || [];
                 window.adminGalleryCache = photos;
 
@@ -2250,19 +2126,19 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                     return `
                         <div class="bg-slate-950 border border-slate-800 p-2 rounded-xl flex flex-col justify-between group hover:border-purple-500 transition">
                             <div onclick="openAdminGalleryModal(${index})" class="aspect-square bg-slate-900 rounded-lg overflow-hidden cursor-pointer relative">
-                                <img src="${proxiedUrl}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" loading="lazy">
+                                <img src="${escapeHtml(proxiedUrl)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" loading="lazy">
                                 <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold">🔍 Pratinjau</div>
                             </div>
-                            <p class="text-[10px] text-slate-300 font-medium truncate mt-1.5 text-center px-1">${p.judul}</p>
+                            <p class="text-[10px] text-slate-300 font-medium truncate mt-1.5 text-center px-1">${escapeHtml(p.judul)}</p>
                             <div class="mt-2 pt-1.5 border-t border-slate-800 flex justify-center gap-1">
                                 <button onclick="prepareEditGalleryPhoto(${index})" class="bg-amber-950 hover:bg-amber-900 text-amber-300 border border-amber-900 px-2 py-1 rounded text-[10px] transition">Edit</button>
-                                <button onclick="deleteGalleryPhoto('${p.id}', '${encodeURIComponent(p.judul)}')" class="bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-900 px-2 py-1 rounded text-[10px] transition">Hapus</button>
+                                <button onclick="deleteGalleryPhoto('${escapeJsAttr(p.id)}', '${encodeURIComponent(p.judul || '')}')" class="bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-900 px-2 py-1 rounded text-[10px] transition">Hapus</button>
                             </div>
                         </div>
                     `;
                 }).join('');
             } catch (err) {
-                document.getElementById("galleryAdminLoading").innerText = "Gagal memuat daftar galeri foto.";
+                document.getElementById("galleryAdminLoading").innerText = "Gagal memuat daftar galeri foto: " + err.message;
             }
         }
 
@@ -2273,8 +2149,8 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             document.getElementById("modalAdminPhotoTitle").innerText = photo.judul || "Tanpa Judul";
             document.getElementById("modalAdminPhotoImg").src = getProxiedImageUrl(photo.url, 1000);
             document.getElementById("modalAdminPhotoMeta").innerText = `Kategori: ${photo.kategorial || '-'} • Momen: ${photo.moment || '-'} • ${photo.tanggal || '-'}`;
-            document.getElementById("modalAdminEditBtn").setAttribute("onclick", `closeAdminGalleryModal(); prepareEditGalleryPhoto(${index});`);
-            document.getElementById("modalAdminDeleteBtn").setAttribute("onclick", `deleteGalleryPhoto('${photo.id}', '${encodeURIComponent(photo.judul)}')`);
+            document.getElementById("modalAdminEditBtn").onclick = () => { closeAdminGalleryModal(); prepareEditGalleryPhoto(index); };
+            document.getElementById("modalAdminDeleteBtn").onclick = () => deleteGalleryPhoto(photo.id, encodeURIComponent(photo.judul || ""));
             document.getElementById("adminGalleryModal").classList.remove("hidden");
         }
 
@@ -2298,7 +2174,6 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             const fileInput = document.getElementById("galeriFile");
             fileInput.required = false;
             fileInput.value = "";
-            
             let helperNote = document.getElementById("editFileNote");
             if (!helperNote) {
                 helperNote = document.createElement("p");
@@ -2312,14 +2187,7 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             document.getElementById("formGalleryHeaderSubtitle").innerText = `Memperbarui data foto: ${photo.judul}`;
             document.getElementById("btnSubmitGaleri").innerText = "Simpan Perubahan 🚀";
             document.getElementById("btnCancelEditGaleri").classList.remove("hidden");
-
-            const formCard = document.getElementById("formUploadGaleriCard");
-            formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            setTimeout(() => {
-                const titleInput = document.getElementById("galeriJudul");
-                titleInput.focus();
-                titleInput.select();
-            }, 300);
+            document.getElementById("formUploadGaleriCard").scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
         function resetGaleriForm() {
@@ -2327,12 +2195,9 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             document.getElementById("editGalleryId").value = "";
             document.getElementById("existingImageUrl").value = "";
             document.getElementById("galeriTanggal").valueAsDate = new Date();
-            
             const fileInput = document.getElementById("galeriFile");
             fileInput.required = true;
-            let helperNote = document.getElementById("editFileNote");
-            if (helperNote) helperNote.remove();
-
+            document.getElementById("editFileNote")?.remove();
             document.getElementById("formGalleryHeaderTitle").innerText = "🖼️ Unggah Foto Baru ke Galeri Jemaat";
             document.getElementById("formGalleryHeaderSubtitle").innerText = "Foto akan diunggah otomatis ke imgBB, lalu dicatat ke sheet Galeri.";
             document.getElementById("btnSubmitGaleri").innerText = "Unggah Foto & Simpan ke Galeri 🚀";
@@ -2342,25 +2207,20 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
         async function deleteGalleryPhoto(photoId, photoTitleEncoded) {
             const title = decodeURIComponent(photoTitleEncoded);
             if (!confirm(`Yakin ingin menghapus foto "${title}" dari galeri?`)) return;
-
             const admin = getActiveAdminSession();
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify({
-                        action: "deleteGalleryPhoto",
-                        photo_id: photoId,
-                        admin_id: admin.id,
-                        admin_nama: admin.nama,
-                        catatan_log: `Menghapus foto galeri: ${title}`
-                    })
+                const result = await fetchGasPost({
+                    action: "deleteGalleryPhoto",
+                    photo_id: photoId,
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    catatan_log: `Menghapus foto galeri: ${title}`
                 });
-                const result = await parseGasResponse(res);
                 alert(result.message || "Foto berhasil dihapus.");
                 closeAdminGalleryModal();
                 fetchGalleryListForAdmin();
             } catch (err) {
-                alert("Gagal menghapus foto: " + err);
+                alert("Gagal menghapus foto: " + err.message);
             }
         }
 
@@ -2373,7 +2233,6 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             const existingImageUrl = document.getElementById("existingImageUrl").value;
 
             btn.disabled = true;
-
             try {
                 const admin = getActiveAdminSession();
                 const baseJudul = document.getElementById("galeriJudul").value.trim();
@@ -2389,36 +2248,24 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                         if (uploadedUrls.length === 0) throw new Error("Gagal mengunggah gambar.");
                         finalImageUrl = uploadedUrls[0];
                     }
-
                     btn.innerText = "Memperbarui data di Sheet Galeri...";
                     await kirimKeDatabaseGaleri(editId, baseJudul, finalImageUrl, kategori, moment, tanggal, admin);
                     alert("Foto berhasil diperbarui!");
                 } else {
-                    if (files.length === 0) {
-                        alert("Silakan pilih file gambar terlebih dahulu!");
-                        btn.disabled = false;
-                        btn.innerText = "Unggah Foto & Simpan ke Galeri 🚀";
-                        return;
-                    }
-
+                    if (files.length === 0) throw new Error("Silakan pilih file gambar terlebih dahulu!");
                     btn.innerText = `Mengunggah ${files.length} gambar ke imgBB...`;
                     const uploadedUrls = await uploadMultipleToImgBB(files);
-                    
                     if (uploadedUrls.length === 0) throw new Error("Gagal mengunggah gambar ke server.");
 
                     btn.innerText = `Menyimpan ${uploadedUrls.length} data ke Sheet Galeri...`;
-                    
                     for (let i = 0; i < uploadedUrls.length; i++) {
                         const judulKustom = files.length > 1 ? `${baseJudul} (${i + 1})` : baseJudul;
                         await kirimKeDatabaseGaleri(null, judulKustom, uploadedUrls[i], kategori, moment, tanggal, admin);
                     }
-
                     alert(`${uploadedUrls.length} Foto berhasil diunggah dan disimpan ke galeri!`);
                 }
-
                 resetGaleriForm();
                 fetchGalleryListForAdmin();
-
             } catch (err) {
                 alert("Terjadi kesalahan: " + err.message);
             } finally {
@@ -2428,7 +2275,7 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
         }
 
         async function kirimKeDatabaseGaleri(editId, judul, urlGambar, kategori, moment, tanggal, admin) {
-            const payload = {
+            return await fetchGasPost({
                 action: editId ? "updateGalleryPhoto" : "addGalleryPhoto",
                 photo_id: editId || undefined,
                 admin_id: admin.id,
@@ -2436,17 +2283,10 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                 catatan_log: editId ? `Memperbarui foto galeri: ${judul}` : `Menambah foto galeri: ${judul}`,
                 judul_foto: judul,
                 url_gambar: urlGambar,
-                kategoti: kategori,
-                kategori: kategori,
-                moment: moment,
-                tanggal: tanggal
-            };
-
-            const res = await fetch(SCRIPT_URL, {
-                method: "POST",
-                body: JSON.stringify(payload)
+                kategori,
+                moment,
+                tanggal
             });
-            return await parseGasResponse(res);
         }
 
         async function loadNotificationAdmin() {
@@ -2454,10 +2294,8 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             area.innerHTML = `<p class="text-center text-sm text-slate-400 py-10">Memuat pengaturan notifikasi...</p>`;
 
             try {
-                const res = await fetch(`${SCRIPT_URL}?action=getNotification`);
-                const result = await res.json();
+                const result = await fetchGasGet("getNotification");
                 const notif = result.data || { is_active: false, message: "" };
-                
                 const isUrlImage = notif.message && (notif.message.startsWith('http://') || notif.message.startsWith('https://') || notif.message.match(/\.(jpeg|jpg|png|webp)$/i));
 
                 area.innerHTML = `
@@ -2471,7 +2309,6 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                                     <option value="false" ${!notif.is_active ? 'selected' : ''}>Non-aktif (Sembunyikan)</option>
                                 </select>
                             </div>
-                            
                             <div>
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Tipe Konten Notifikasi</label>
                                 <select id="notifType" onchange="toggleNotifType()" class="w-full p-3 border border-slate-300 rounded-xl text-sm outline-none bg-white">
@@ -2479,39 +2316,27 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                                     <option value="gambar" ${isUrlImage ? 'selected' : ''}>Link URL Gambar (Poster / Brosur)</option>
                                 </select>
                             </div>
-
                             <div id="areaTeks" class="${isUrlImage ? 'hidden' : ''} bg-slate-50 border border-slate-200 p-3 rounded-xl w-full">
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Isi Pesan Notifikasi</label>
-                                <textarea id="notifMessage" rows="4" class="w-full p-3 border border-slate-300 rounded-xl text-sm outline-none placeholder-slate-400" placeholder="Contoh: Tersedia kotak persembahan khusus...">${!isUrlImage ? notif.message : ''}</textarea>
+                                <textarea id="notifMessage" rows="4" class="w-full p-3 border border-slate-300 rounded-xl text-sm outline-none placeholder-slate-400">${!isUrlImage ? escapeHtml(notif.message) : ''}</textarea>
                             </div>
-
                             <div id="areaGambar" class="${isUrlImage ? '' : 'hidden'} bg-slate-50 border border-slate-200 p-3 rounded-xl space-y-2 w-full">
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Link URL Gambar (URL Publik)</label>
-                                <input type="url" id="notifImageUrl" value="${isUrlImage ? notif.message : ''}" class="w-full p-3 border border-slate-300 rounded-xl text-xs outline-none bg-white" placeholder="https://... (paste link gambar di sini)">
-                                <p class="text-[10px] text-slate-500 italic">💡 Unggah gambar ke Google Drive (atur izin ke publik), Imgur, atau Postimages, lalu salin link gambarnya ke sini.</p>
+                                <input type="url" id="notifImageUrl" value="${isUrlImage ? escapeHtml(notif.message) : ''}" class="w-full p-3 border border-slate-300 rounded-xl text-xs outline-none bg-white" placeholder="https://...">
                             </div>
-
                             <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 px-4 py-3 rounded-xl text-xs font-bold transition shadow-sm mt-2">Simpan & Terapkan Notifikasi</button>
                         </form>
                     </div>
                 `;
             } catch (err) {
-                area.innerHTML = `<p class="text-center text-rose-500 text-sm py-10">Gagal memuat pengaturan notifikasi.</p>`;
+                area.innerHTML = `<p class="text-center text-rose-500 text-sm py-10">Gagal memuat pengaturan notifikasi: ${escapeHtml(err.message)}</p>`;
             }
         }
 
         window.toggleNotifType = function() {
             const type = document.getElementById("notifType").value;
-            const areaTeks = document.getElementById("areaTeks");
-            const areaGambar = document.getElementById("areaGambar");
-            
-            if (type === 'teks') {
-                areaTeks.classList.remove("hidden");
-                areaGambar.classList.add("hidden");
-            } else {
-                areaTeks.classList.add("hidden");
-                areaGambar.classList.remove("hidden");
-            }
+            document.getElementById("areaTeks").classList.toggle("hidden", type !== 'teks');
+            document.getElementById("areaGambar").classList.toggle("hidden", type === 'teks');
         };
 
         async function handleSaveNotification(e) {
@@ -2522,38 +2347,27 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
 
             const admin = getActiveAdminSession();
             const type = document.getElementById("notifType").value;
-            let finalMessage = "";
+            const finalMessage = type === 'teks' ? document.getElementById("notifMessage").value : document.getElementById("notifImageUrl").value.trim();
 
-            if (type === 'teks') {
-                finalMessage = document.getElementById("notifMessage").value;
-            } else {
-                finalMessage = document.getElementById("notifImageUrl").value;
-                if (!finalMessage) {
-                    alert("⚠️ Silakan masukkan Link URL gambar terlebih dahulu!");
-                    btn.disabled = false;
-                    btn.innerText = "Simpan & Terapkan Notifikasi";
-                    return;
-                }
+            if (type === 'gambar' && !safeUrl(finalMessage)) {
+                alert("⚠️ Masukkan Link URL gambar http/https yang valid!");
+                btn.disabled = false;
+                btn.innerText = "Simpan & Terapkan Notifikasi";
+                return;
             }
 
-            const data = {
-                action: "saveNotification",
-                admin_id: admin.id,
-                admin_nama: admin.nama,
-                is_active: document.getElementById("notifStatus").value === "true",
-                message: finalMessage
-            };
-
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify(data)
+                const result = await fetchGasPost({
+                    action: "saveNotification",
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    is_active: document.getElementById("notifStatus").value === "true",
+                    message: finalMessage
                 });
-                const result = await parseGasResponse(res);
                 alert(result.message || "Notifikasi berhasil diperbarui!");
                 loadNotificationAdmin();
             } catch (err) {
-                alert("Gagal menyimpan notifikasi: " + err);
+                alert("Gagal menyimpan notifikasi: " + err.message);
                 btn.disabled = false;
                 btn.innerText = "Simpan & Terapkan Notifikasi";
             }
@@ -2570,43 +2384,33 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                             <h3 class="font-bold text-sm text-slate-900">📤 Kirim Laporan & Backup Manual</h3>
                             <p class="text-[11px] text-slate-500">Pilih sheet data yang ingin diexport ke format Excel dan masukkan email tujuannya.</p>
                         </div>
-                        <button onclick="location.reload()" class="text-xs text-slate-500 hover:text-slate-800 font-semibold">✕ Tutup</button>
+                        <button onclick="renderAdminDashboard()" class="text-xs text-slate-500 hover:text-slate-800 font-semibold">✕ Tutup</button>
                     </div>
-
                     <form onsubmit="handleSendManualReport(event)" class="space-y-4 w-full">
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">E-mail Tujuan Laporan</label>
                             <input type="email" id="reportEmail" required placeholder="Cth: sekretariat@gmitjpo.org" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs outline-none focus:border-purple-600">
                         </div>
-
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-2">Pilih Sheet yang Akan Diexport:</label>
                             <div class="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200 w-full">
-                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="sheetOption" value="Users" checked class="rounded text-purple-600"> Users (Jemaat)</label>
-                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="sheetOption" value="Donations" checked class="rounded text-purple-600"> Donations (Keuangan)</label>
-                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="sheetOption" value="Prayers" checked class="rounded text-purple-600"> Prayers (Doa)</label>
-                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="sheetOption" value="Events" checked class="rounded text-purple-600"> Events (Agenda)</label>
-                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="sheetOption" value="Renungan" checked class="rounded text-purple-600"> Renungan</label>
-                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="sheetOption" value="Logs" checked class="rounded text-purple-600"> Logs Aktivitas</label>
+                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="sheetOption" value="Users" checked> Users (Jemaat)</label>
+                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="sheetOption" value="Donations" checked> Donations (Keuangan)</label>
+                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="sheetOption" value="Prayers" checked> Prayers (Doa)</label>
+                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="sheetOption" value="Events" checked> Events (Agenda)</label>
+                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="sheetOption" value="Renungan" checked> Renungan</label>
+                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="sheetOption" value="Logs" checked> Logs Aktivitas</label>
                             </div>
                         </div>
-
-                        <div class="mt-4">
+                        <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-2">Pilih Kolom yang Akan Diexport:</label>
                             <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200 w-full">
-                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="colOption" value="0" checked class="rounded text-purple-600"> Kolom 1 (A)</label>
-                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="colOption" value="1" checked class="rounded text-purple-600"> Kolom 2 (B)</label>
-                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="colOption" value="2" checked class="rounded text-purple-600"> Kolom 3 (C)</label>
-                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="colOption" value="3" checked class="rounded text-purple-600"> Kolom 4 (D)</label>
-                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="colOption" value="4" checked class="rounded text-purple-600"> Kolom 5 (E)</label>
-                                <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="colOption" value="5" checked class="rounded text-purple-600"> Kolom 6 (F)</label>
+                                ${[0,1,2,3,4,5].map(i => `<label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="colOption" value="${i}" checked> Kolom ${i+1} (${String.fromCharCode(65+i)})</label>`).join('')}
                             </div>
-                            <p class="text-[10px] text-slate-500 mt-1">*Hanya kolom yang dicentang yang akan masuk ke dalam file Excel.</p>
                         </div>
-
                         <div class="flex gap-3 pt-2">
                             <button type="submit" id="btnSendReport" class="flex-1 bg-purple-600 hover:bg-purple-700 text-white py-3 rounded-xl text-xs font-semibold transition shadow-sm">Kirim Laporan Excel (.xlsx) 📊</button>
-                            <button type="button" onclick="location.reload()" class="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition">Batal</button>
+                            <button type="button" onclick="renderAdminDashboard()" class="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition">Batal</button>
                         </div>
                     </form>
                 </div>
@@ -2615,61 +2419,34 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
 
         async function handleSendManualReport(e) {
             e.preventDefault();
-            
             const email = document.getElementById("reportEmail").value;
             const checkboxes = document.querySelectorAll("input[name='sheetOption']:checked");
             const selectedSheets = Array.from(checkboxes).map(cb => cb.value);
-
-            if (selectedSheets.length === 0) {
-                alert("⚠️ Pilih minimal 1 sheet data untuk diexport!");
-                return;
-            }
-
             const colCheckboxes = document.querySelectorAll("input[name='colOption']:checked");
-            const selectedColumns = Array.from(colCheckboxes).map(cb => parseInt(cb.value)); 
+            const selectedColumns = Array.from(colCheckboxes).map(cb => parseInt(cb.value, 10));
 
-            if (selectedColumns.length === 0) {
-                alert("⚠️ Pilih minimal 1 kolom untuk diexport!");
-                return;
-            }
+            if (selectedSheets.length === 0) return alert("⚠️ Pilih minimal 1 sheet data untuk diexport!");
+            if (selectedColumns.length === 0) return alert("⚠️ Pilih minimal 1 kolom untuk diexport!");
 
             const btn = document.getElementById("btnSendReport");
             btn.disabled = true;
             btn.innerText = "Mengirim Laporan ke Email...";
 
             const admin = getActiveAdminSession();
-            const payload = {
-                action: "sendManualReport",
-                admin_id: admin.id,        
-                admin_nama: admin.nama,              
-                catatan_log: "Mengirim laporan manual ke email",  
-                email: email,
-                sheets: selectedSheets,
-                columns: selectedColumns
-            };
-
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'text/plain;charset=utf-8', 
-                    },
-                    body: JSON.stringify(payload)
+                const result = await fetchGasPost({
+                    action: "sendManualReport",
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    catatan_log: "Mengirim laporan manual ke email",
+                    email,
+                    sheets: selectedSheets,
+                    columns: selectedColumns
                 });
-    
-                const result = await parseGasResponse(res);
-    
-                if (result.status === "success") {
-                    alert("Puji Tuhan, laporan berhasil dikirim ke email!");
-                    document.getElementById("reportEmail").value = "";
-                    checkboxes.forEach(cb => cb.checked = false);
-                    colCheckboxes.forEach(cb => cb.checked = true); 
-                } else {
-                    alert("Gagal: " + result.message);
-                }
+                alert(result.message || "Puji Tuhan, laporan berhasil dikirim ke email!");
+                document.getElementById("reportEmail").value = "";
             } catch (error) {
-                alert("Terjadi kesalahan jaringan atau server.");
-                console.error(error);
+                alert("Gagal: " + error.message);
             } finally {
                 btn.disabled = false;
                 btn.innerText = "Kirim Laporan Excel (.xlsx) 📊";
@@ -2681,19 +2458,17 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             area.innerHTML = `<p class="text-center text-sm text-slate-400 py-10">Memuat daftar pengurus...</p>`;
 
             try {
-                const res = await fetch(`${SCRIPT_URL}?action=getAdmins`);
-                const result = await res.json();
+                const result = await fetchGasGet("getAdmins");
                 const admins = result.admins || [];
 
                 area.innerHTML = `
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
                         <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 h-fit">
                             <h3 class="font-bold text-xs text-slate-900 mb-2">➕ Tambah Pengurus Baru</h3>
-                            <p class="text-[11px] text-slate-500 mb-4">Pilih hak akses role untuk akun pengurus yang akan dibuat.</p>
                             <form onsubmit="handleSaveNewAdmin(event)" class="space-y-3 w-full">
                                 <div>
                                     <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Lengkap</label>
-                                    <input type="text" id="newAdminNama" required placeholder="Cth: Penatua John" class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-xs outline-none">
+                                    <input type="text" id="newAdminNama" required class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-xs outline-none">
                                 </div>
                                 <div>
                                     <label class="block text-[11px] font-semibold text-slate-600 mb-1">Role / Hak Akses</label>
@@ -2706,11 +2481,11 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                                 </div>
                                 <div>
                                     <label class="block text-[11px] font-semibold text-slate-600 mb-1">Username Login</label>
-                                    <input type="text" id="newAdminUser" required placeholder="Cth: sekretariat1" class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-xs outline-none">
+                                    <input type="text" id="newAdminUser" required class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-xs outline-none">
                                 </div>
                                 <div>
                                     <label class="block text-[11px] font-semibold text-slate-600 mb-1">Password</label>
-                                    <input type="password" id="newAdminPass" required placeholder="******" class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-xs outline-none">
+                                    <input type="password" id="newAdminPass" required class="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-xs outline-none">
                                 </div>
                                 <button type="submit" class="w-full bg-purple-600 hover:bg-purple-700 text-white py-2.5 rounded-lg text-xs font-semibold transition shadow-sm">Simpan Pengurus Baru</button>
                             </form>
@@ -2723,14 +2498,14 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                                     <div class="bg-white border border-slate-200 p-3.5 rounded-xl flex justify-between items-center shadow-sm w-full">
                                         <div>
                                             <div class="flex items-center gap-2">
-                                                <h4 class="text-xs font-bold text-slate-900">${a.nama}</h4>
-                                                <span class="text-[9px] px-2 py-0.5 rounded font-semibold ${a.role === 'Super Admin' ? 'bg-purple-100 text-purple-700' : 'bg-slate-100 text-slate-700'}">${a.role}</span>
+                                                <h4 class="text-xs font-bold text-slate-900">${escapeHtml(a.nama)}</h4>
+                                                <span class="text-[9px] px-2 py-0.5 rounded font-semibold ${a.role === 'Super Admin' ? 'bg-purple-100 text-purple-700' : 'bg-slate-100 text-slate-700'}">${escapeHtml(a.role)}</span>
                                             </div>
-                                            <p class="text-[11px] text-slate-500 font-mono mt-0.5">Username: ${a.username}</p>
+                                            <p class="text-[11px] text-slate-500 font-mono mt-0.5">Username: ${escapeHtml(a.username)}</p>
                                         </div>
                                         <div>
                                             ${a.role !== 'Super Admin' ? `
-                                                <button onclick="deleteAdminItem('${a.id}')" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition">Hapus Akses</button>
+                                                <button onclick="deleteAdminItem('${escapeJsAttr(a.id)}')" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold transition">Hapus Akses</button>
                                             ` : `<span class="text-[10px] text-slate-400 italic">Utama</span>`}
                                         </div>
                                     </div>
@@ -2740,35 +2515,27 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                     </div>
                 `;
             } catch (err) {
-                area.innerHTML = `<p class="text-center text-rose-500 text-sm py-10">Gagal memuat daftar pengurus.</p>`;
+                area.innerHTML = `<p class="text-center text-rose-500 text-sm py-10">Gagal memuat daftar pengurus: ${escapeHtml(err.message)}</p>`;
             }
         }
 
         async function handleSaveNewAdmin(e) {
             e.preventDefault();
             const admin = getActiveAdminSession();
-            const data = {
-                action: "addAdmin",
-                admin_id: admin.id,
-                admin_nama: admin.nama,
-                nama: document.getElementById("newAdminNama").value,
-                role: document.getElementById("newAdminRole").value,
-                username: document.getElementById("newAdminUser").value,
-                password: document.getElementById("newAdminPass").value
-            };
-
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify(data)
+                const result = await fetchGasPost({
+                    action: "addAdmin",
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    nama: document.getElementById("newAdminNama").value,
+                    role: document.getElementById("newAdminRole").value,
+                    username: document.getElementById("newAdminUser").value,
+                    password: document.getElementById("newAdminPass").value
                 });
-                const result = await parseGasResponse(res);
                 alert(result.message || "Pengurus ditambahkan.");
-                if (result.status === "success") {
-                    loadAdminManagement();
-                }
+                loadAdminManagement();
             } catch (err) {
-                alert("Gagal menambahkan pengurus: " + err);
+                alert("Gagal menambahkan pengurus: " + err.message);
             }
         }
 
@@ -2776,22 +2543,23 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
             if (!confirm("Yakin ingin mencabut akses pengurus ini?")) return;
             const admin = getActiveAdminSession();
             try {
-                const res = await fetch(SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify({ action: "deleteAdmin", admin_id: admin.id, admin_nama: admin.nama, target_id: targetId })
+                const result = await fetchGasPost({
+                    action: "deleteAdmin",
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    target_id: targetId
                 });
-                const result = await parseGasResponse(res);
                 alert(result.message || "Akses dicabut.");
                 loadAdminManagement();
             } catch (err) {
-                alert("Gagal menghapus admin: " + err);
+                alert("Gagal menghapus admin: " + err.message);
             }
         }
     </script>
 
     <!-- TEMPLATE ID CARD (Disembunyikan di luar layar) -->
     <div id="idCardContainer" class="fixed -left-[9999px] top-0">
-        <div id="idCardTemplate" class="w-[340px] h-auto min-h-[440px] bg-white relative overflow-hidden flex flex-col border border-gray-200 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.5)] shrink-0" style="background-image: url('data:image/svg+xml,%3Csvg width=\\'100%\\' height=\\'100%\\' xmlns=\\'http://www.w3.org/2000/svg\\'%3E%3Cdefs%3E%3Cpattern id=\\'grid\\' width=\\'40\\' height=\\'40\\' patternUnits=\\'userSpaceOnUse\\'%3E%3Cpath d=\\'M 40 0 L 0 0 0 40\\' fill=\\'none\\' stroke=\\'%23f1f5f9\\' stroke-width=\\'1\\'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width=\\'100%\\' height=\\'100%\\' fill=\\'url(%23grid)\\'/%3E%3C/svg%3E'); font-family: sans-serif;">
+        <div id="idCardTemplate" class="w-[340px] h-auto min-h-[440px] bg-white relative overflow-hidden flex flex-col border border-gray-200 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.5)] shrink-0" style="font-family: sans-serif;">
             <div class="bg-purple-700 h-24 w-full flex items-center justify-between px-4 rounded-b-[40px] shadow-md z-10 shrink-0 relative">
                 <div class="w-[46px] h-[60px] bg-white rounded-[50%] flex items-center justify-center shadow-inner overflow-hidden border-2 border-purple-300 shrink-0">
                     <img src="LogoGMIT.png" alt="Logo GMIT" class="w-full h-full object-contain p-0.5" crossorigin="anonymous">
@@ -2818,7 +2586,6 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                             <h3 id="idCardNama" class="font-bold text-sm text-purple-800 uppercase break-words leading-normal">NAMA JEMAAT</h3>
                             <p id="idCardGender" class="text-[9px] text-slate-500 font-medium">Jenis Kelamin</p>
                         </div>
-                        
                         <div class="grid grid-cols-[65px_1fr] text-[10px] leading-snug items-start">
                             <span class="font-bold text-slate-500 mt-0.5">Ling / Rayon</span>
                             <span id="idCardLingRayon" class="font-semibold text-slate-900">: -</span>
@@ -2846,9 +2613,6 @@ Baris Terakhir: Ketik Quote penutup"></textarea>
                     <p class="mt-0.5">*Kartu ini sah dan bersifat rahasia selama masih menjadi anggota jemaat aktif. Harap jaga kerahasiaan KTJ anda</p>
                 </div>
             </div>
-            
-            <div class="absolute bottom-0 left-0 w-32 h-32 bg-purple-500/10 rounded-tr-full z-0 pointer-events-none"></div>
-            <div class="absolute top-20 right-0 w-24 h-24 bg-amber-500/10 rounded-l-full z-0 pointer-events-none"></div>
         </div>
     </div>
 </body>
