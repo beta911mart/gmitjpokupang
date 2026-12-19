@@ -4197,6 +4197,22 @@ function toggleIndexTukarForm() {
 
 window.replacementCandidatesCache = window.replacementCandidatesCache || {};
 
+function toggleIndexTukarForm() {
+    const val = document.getElementById("indexKonfStatus")?.value || "";
+    const area = document.getElementById("indexAreaTukar");
+    const inputKet = document.getElementById("indexKonfKeterangan");
+    if (!area || !inputKet) return;
+
+    if (val === "Tukar Jadwal" || val === "Tidak Hadir") {
+        area.classList.remove("hidden");
+        inputKet.required = true;
+        populateIndexPenggantiDropdown();
+    } else {
+        area.classList.add("hidden");
+        inputKet.required = false;
+    }
+}
+
 function toggleIndexPenggantiManual() {
     const select = document.getElementById("indexKonfPengganti");
     const manualInput = document.getElementById("indexKonfPenggantiManual");
@@ -4219,7 +4235,7 @@ async function populateIndexPenggantiDropdown() {
     const user = window.currentUser || JSON.parse(localStorage.getItem("user_gereja") || "{}");
     const myName = (user.nama_lengkap || "").trim();
 
-    select.innerHTML = `<option value="">Memuat daftar kandidat...</option>`;
+    select.innerHTML = `<option value="">Memuat daftar kandidat Duty...</option>`;
 
     const buildFallbackFromRoster = () => {
         const myLower = myName.toLowerCase();
@@ -4234,7 +4250,7 @@ async function populateIndexPenggantiDropdown() {
                 });
             }
         });
-        names.sort();
+        names.sort((a, b) => a.localeCompare(b, "id"));
         let html = '<option value="">-- Kosongkan jika belum ada --</option>';
         html += names.map(name => `<option value="${name}">${name}</option>`).join("");
         html += '<option value="__MANUAL__">➕ Lainnya (ketik nama manual)</option>';
@@ -4243,11 +4259,17 @@ async function populateIndexPenggantiDropdown() {
     };
 
     try {
-        const cacheKey = `${kategoriTugas.toLowerCase()}|${myName.toLowerCase()}`;
+        const cacheKey = `${kategoriTugas.toLowerCase()}|${myName.toLowerCase()}|duty|${showAll ? "all" : "rec"}`;
         let data = window.replacementCandidatesCache[cacheKey];
 
         if (!data) {
-            const url = `${SCRIPT_URL}?action=getReplacementCandidates&kategori=${encodeURIComponent(kategoriTugas)}&exclude=${encodeURIComponent(myName)}`;
+            const url =
+                `${SCRIPT_URL}?action=getReplacementCandidates` +
+                `&kategori=${encodeURIComponent(kategoriTugas)}` +
+                `&exclude=${encodeURIComponent(myName)}` +
+                `&source=role` +
+                `&requiredRole=Duty` +
+                `&allCategories=${showAll ? "1" : "0"}`;
             const res = await fetch(url);
             const json = await res.json();
             if (json && json.status === "success") {
@@ -4256,26 +4278,31 @@ async function populateIndexPenggantiDropdown() {
             }
         }
 
-        if (!data || (!data.recommended.length && !data.others.length)) {
+        const recList = Array.isArray(data?.recommended) ? data.recommended : [];
+        const otherList = Array.isArray(data?.others) ? data.others : [];
+
+        if (!data || (recList.length === 0 && otherList.length === 0)) {
             buildFallbackFromRoster();
             return;
         }
 
         let html = '<option value="">-- Kosongkan jika belum ada --</option>';
 
-        if (data.recommended.length > 0) {
-            html += `<optgroup label="⭐ Rekomendasi (${kategoriTugas || "Sesuai Tugas"})">`;
-            data.recommended.forEach(c => {
-                const roleBadge = c.roles && c.roles.length ? ` • ${c.roles.join(", ")}` : "";
+        if (recList.length > 0) {
+            html += `<optgroup label="⭐ Rekomendasi Duty (${kategoriTugas || "Sesuai Tugas"})">`;
+            recList.forEach(c => {
+                const roleText = Array.isArray(c.roles) ? c.roles.join(", ") : (c.role || "");
+                const roleBadge = roleText ? ` • ${roleText}` : "";
                 html += `<option value="${c.nama}">${c.nama}${roleBadge}</option>`;
             });
             html += `</optgroup>`;
         }
 
-        if (showAll && data.others.length > 0) {
-            html += `<optgroup label="🔁 Pelayan Lintas Kategori">`;
-            data.others.forEach(c => {
-                const roleBadge = c.roles && c.roles.length ? ` • ${c.roles.join(", ")}` : "";
+        if (showAll && otherList.length > 0) {
+            html += `<optgroup label="🔁 Semua Kategori (Role: Duty)">`;
+            otherList.forEach(c => {
+                const roleText = Array.isArray(c.roles) ? c.roles.join(", ") : (c.role || "");
+                const roleBadge = roleText ? ` • ${roleText}` : "";
                 html += `<option value="${c.nama}">${c.nama}${roleBadge}</option>`;
             });
             html += `</optgroup>`;
