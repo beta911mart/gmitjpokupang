@@ -44,7 +44,7 @@
                     </div>
                     <div>
                         <h1 class="font-bold text-slate-900 leading-tight" id="greetingSyalom">Syalom, Pelayan</h1>
-                        <p class="text-[10px] text-slate-500 font-medium">Panel Manajemen Roster (Role Duty)</p>
+                        <p class="text-[10px] text-slate-500 font-medium" id="roleSubtitle">Panel Manajemen Roster (Role Duty)</p>
                     </div>
                 </div>
             </div>
@@ -69,6 +69,10 @@
             
             <button onclick="switchTab('konfirmasi')" id="tab-konfirmasi" class="roster-tab flex-auto sm:flex-none justify-center px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white opacity-70 hover:opacity-100 shadow-sm transition flex items-center gap-2">
                 <i class="fa-solid fa-check-double"></i> Konfirmasi Kehadiran
+            </button>
+
+            <button onclick="switchTab('histori')" id="tab-histori" class="roster-tab flex-auto sm:flex-none justify-center px-4 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 text-white opacity-70 hover:opacity-100 shadow-sm transition flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left"></i> Histori Penugasan & Kehadiran
             </button>
             
             <a href="sekretariat.html" class="flex-auto sm:flex-none justify-center px-4 py-2.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition flex items-center gap-2">
@@ -133,32 +137,76 @@
             </div>
         </div>
 
-        <!-- 3. VIEW: KONFIRMASI KEHADIRAN (OTOMATIS) -->
+        <!-- 3. VIEW: KONFIRMASI KEHADIRAN (OTOMATIS + KUNCI LEWAT BATAS) -->
         <div id="view-konfirmasi" class="view-section">
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 md:p-6 max-w-2xl mx-auto">
                 <div class="mb-4 border-b border-slate-100 pb-4 text-center">
                     <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center text-xl mx-auto mb-3">
                         <i class="fa-solid fa-hand-holding-heart"></i>
                     </div>
-                    <h2 class="text-lg font-bold text-slate-900">Jadwal Tugas Anda</h2>
+                    <h2 class="text-lg font-bold text-slate-900" id="konfirmasiHeading">Jadwal Tugas Anda</h2>
                 </div>
 
-                <!-- Kotak Informasi & Aturan Konfirmasi -->
                 <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-5 shadow-sm">
                     <h3 class="text-xs font-bold text-blue-800 mb-2 flex items-center gap-1.5">
                         <i class="fa-solid fa-circle-info"></i> Aturan Konfirmasi & Pertukaran
                     </h3>
                     <ul class="text-[11px] text-blue-700 space-y-1.5 list-disc list-inside leading-relaxed">
-                        <li>Pengajuan <b>Tukar Jadwal / Batal</b> bisa dilakukan kapan saja sejak jadwal rilis.</li>
-                        <li>Opsi konfirmasi <b>Sedia / Hadir</b> otomatis terbuka <strong class="font-bold">30 menit sebelum</strong> jam ibadah resmi dimulai.</li>
+                        <li>Pengajuan <b>Tukar Jadwal / Batal</b> bisa dilakukan selama belum melewati batas waktu pelayanan.</li>
+                        <li>Opsi konfirmasi <b>Bersedia / Hadir</b> terbuka mulai <b>30 menit sebelum</b> jam ibadah dimulai.</li>
+                        <li>Setelah lewat batas waktu (jam mulai + 3 jam), pelayan biasa dikunci; koreksi susulan hanya dapat dilakukan oleh <b>Sekretariat / Admin</b>.</li>
                     </ul>
                 </div>
 
-                <!-- Hasil Render Jadwal Pribadi -->
                 <div id="jadwalPribadiArea" class="space-y-4">
                     <div class="text-center py-6"><div class="loader mx-auto"></div></div>
                 </div>
+            </div>
+        </div>
 
+        <!-- 4. VIEW: HISTORI PENUGASAN & KEHADIRAN -->
+        <div id="view-histori" class="view-section">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 md:p-6">
+                <div class="flex flex-col md:flex-row justify-between md:items-center gap-3 mb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Histori Penugasan & Kehadiran</h2>
+                        <p class="text-xs text-slate-500" id="historiScopeDesc">Menampilkan riwayat tugas sesuai hak akses akun.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div id="histScopeToggle" class="hidden bg-indigo-50 p-1 rounded-xl border border-indigo-200">
+                            <button type="button" onclick="setHistoriScope('mine')" id="histScope-mine" class="px-3 py-1.5 rounded-lg text-xs font-bold text-indigo-700">Milik Saya</button>
+                            <button type="button" onclick="setHistoriScope('global')" id="histScope-global" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm">Semua Petugas</button>
+                        </div>
+                        <div class="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-xl">
+                            <button type="button" onclick="setHistoriFilter('all')" id="histFilter-all" class="hist-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-sm">Semua</button>
+                            <button type="button" onclick="setHistoriFilter('bersedia')" id="histFilter-bersedia" class="hist-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white/60">Bersedia</button>
+                            <button type="button" onclick="setHistoriFilter('berhalangan')" id="histFilter-berhalangan" class="hist-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white/60">Berhalangan</button>
+                            <button type="button" onclick="setHistoriFilter('expired')" id="histFilter-expired" class="hist-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-white/60">Lewat Batas</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-4 relative">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><i class="fa-solid fa-search text-slate-400"></i></div>
+                    <input type="text" id="historiSearchInput" oninput="renderHistoriPenugasan()" placeholder="Cari petugas, pengganti, alasan, atau ibadah..." class="w-full rounded-xl border border-slate-300 pl-10 pr-4 py-3 text-sm focus:border-indigo-500 outline-none bg-slate-50">
+                </div>
+
+                <div class="overflow-x-auto rounded-xl border border-slate-200 hide-scrollbar">
+                    <table class="min-w-full divide-y divide-slate-200">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-500 uppercase">Jadwal & Ibadah</th>
+                                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-500 uppercase">Petugas</th>
+                                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-500 uppercase">Status</th>
+                                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-500 uppercase">Alasan</th>
+                                <th class="px-4 py-3 text-left text-[11px] font-bold text-slate-500 uppercase">Pengganti</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historiTableBody" class="bg-white divide-y divide-slate-100 text-xs">
+                            <tr><td colspan="5" class="px-4 py-8 text-center text-slate-400 italic">Memuat histori...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </main>
@@ -176,31 +224,35 @@
     <!-- Modal Form Aksi Konfirmasi -->
     <div id="formAksiModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[1000] hidden items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden animate-slide-up p-5">
-            <h3 class="text-sm font-bold text-purple-700 mb-3 border-b border-slate-100 pb-2"><i class="fa-solid fa-clipboard-check mr-1"></i> Form Konfirmasi Kehadiran</h3>
+            <h3 class="text-sm font-bold text-purple-700 mb-3 border-b border-slate-100 pb-2" id="formAksiTitle"><i class="fa-solid fa-clipboard-check mr-1"></i> Form Konfirmasi Kehadiran</h3>
             <form onsubmit="submitKonfirmasi(event)" class="space-y-4">
                 <input type="hidden" id="konfIdTugas">
+                <input type="hidden" id="konfTargetPetugas">
+                <input type="hidden" id="konfIsOverride">
+
+                <div id="konfOverrideBanner" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-800">
+                    <b>Mode Koreksi Sekretariat:</b> Jadwal sudah lewat batas waktu. Perubahan dicatat sebagai koreksi admin.
+                </div>
+
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Status Kehadiran *</label>
                     <select id="konfStatus" onchange="toggleTukarForm()" required class="w-full rounded-lg border-slate-300 border px-4 py-2.5 text-sm focus:border-purple-500 outline-none bg-white">
                         <option value="">-- Pilih Status --</option>
-                        <option value="Hadir" id="optHadir">Sedia / Hadir</option>
-                        <option value="Tidak Hadir">Berhalangan (Tidak Hadir)</option>
+                        <option value="Bersedia" id="optHadir">Bersedia / Hadir</option>
+                        <option value="Berhalangan">Berhalangan (Tidak Hadir)</option>
                         <option value="Tukar Jadwal">Tukar Jadwal / Hari</option>
                     </select>
-                    <p id="infoWaktuKonf" class="text-[10px] text-amber-600 mt-1 hidden"><i class="fa-solid fa-circle-info"></i> Opsi 'Hadir' baru terbuka 30 menit setelah ibadah dimulai.</p>
+                    <p id="infoWaktuKonf" class="text-[10px] text-amber-600 mt-1 hidden"><i class="fa-solid fa-circle-info"></i> Opsi 'Bersedia / Hadir' terbuka mulai 30 menit sebelum jam ibadah.</p>
                 </div>
                 
-                <!-- Area Tukar (Dropdown Mention & Keterangan) -->
                 <div id="areaTukar" class="hidden space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Pilih Pengganti (Mention)</label>
-                        <select id="konfPengganti" class="w-full rounded-lg border-slate-300 border px-4 py-2.5 text-sm focus:border-purple-500 outline-none bg-white">
-                            <!-- Diisi otomatis oleh JS -->
-                        </select>
+                        <select id="konfPengganti" class="w-full rounded-lg border-slate-300 border px-4 py-2.5 text-sm focus:border-purple-500 outline-none bg-white"></select>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Keterangan / Alasan *</label>
-                        <input type="text" id="konfKeterangan" placeholder="Contoh: Sedang dinas luar kota..." class="w-full rounded-lg border-slate-300 border px-4 py-2.5 text-sm focus:border-purple-500 outline-none">
+                        <input type="text" id="konfKeterangan" placeholder="Contoh: Sedang dinas luar kota / kendala jaringan..." class="w-full rounded-lg border-slate-300 border px-4 py-2.5 text-sm focus:border-purple-500 outline-none">
                     </div>
                 </div>
 
@@ -215,41 +267,79 @@
     <script>
         const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyLTEI5pSm4gjnBQHcqCwFMS7vcIzpWt6sfXtdjpEk1QlnndTlSA6nZYlQwfWFY_oLHzA/exec";
         let activeRoster = [];
-        let currentUser = { nama_lengkap: "" }; 
+        let currentUser = { id: "", nama_lengkap: "", role: "", isSecretariat: false };
+        let tempSelectedRoster = null;
+        let historiFilterMode = "all";
+        let historiScopeMode = "mine";
 
-        // DETEKSI AKUN LOGIN ONLOAD
+        function escapeHtml(str) {
+            return String(str ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
         function detectUser() {
-            const savedUser = localStorage.getItem("user_profile") || localStorage.getItem("petugas_sensus") || localStorage.getItem("admin_data") || localStorage.getItem("user_gereja");
+            const savedUser =
+                sessionStorage.getItem("user_gereja") ||
+                localStorage.getItem("user_gereja") ||
+                localStorage.getItem("user_profile") ||
+                localStorage.getItem("petugas_sensus") ||
+                localStorage.getItem("admin_data");
+
+            let parsed = null;
             if (savedUser) {
-                try {
-                    const parsed = JSON.parse(savedUser);
-                    currentUser.nama_lengkap = parsed.nama_lengkap || parsed.nama || "Pelayan Tuhan";
-                } catch(e) { currentUser.nama_lengkap = "Pelayan Tuhan"; }
-            } else {
-                currentUser.nama_lengkap = "Pelayan Tuhan"; 
+                try { parsed = JSON.parse(savedUser); } catch (e) { parsed = null; }
             }
-            document.getElementById('greetingSyalom').innerText = `Syalom, ${currentUser.nama_lengkap}`;
+
+            const roleRaw = parsed
+                ? [parsed.adminRole, parsed.role, parsed.status_pelayanan].filter(Boolean).join(" ").toLowerCase()
+                : "";
+            const isSecretariat = ["super", "admin", "sekret", "sekert", "pendeta"].some((kw) => roleRaw.includes(kw));
+
+            currentUser = {
+                id: parsed?.id || parsed?.nomor_hp || parsed?.username || "",
+                nama_lengkap: parsed?.nama_lengkap || parsed?.nama || "Pelayan Tuhan",
+                role: parsed?.adminRole || parsed?.role || parsed?.status_pelayanan || "Duty",
+                isSecretariat
+            };
+
+            document.getElementById("greetingSyalom").innerText = `Syalom, ${currentUser.nama_lengkap}`;
+            document.getElementById("roleSubtitle").innerText = isSecretariat
+                ? `Panel Manajemen Roster (${currentUser.role})`
+                : "Panel Manajemen Roster (Role Duty)";
+
+            const toggleWrap = document.getElementById("histScopeToggle");
+            if (toggleWrap) {
+                toggleWrap.classList.toggle("hidden", !isSecretariat);
+            }
+            historiScopeMode = isSecretariat ? "global" : "mine";
+            syncHistoriScopeButtons();
         }
 
         function switchTab(tabId) {
-            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
-            document.querySelectorAll('.roster-tab').forEach(el => {
-                el.classList.remove('active', 'opacity-100', 'ring-2', 'ring-purple-600', 'ring-blue-600', 'ring-emerald-600', 'ring-offset-2');
-                el.classList.add('opacity-70', 'hover:opacity-100');
+            document.querySelectorAll(".view-section").forEach((el) => el.classList.remove("active"));
+            document.querySelectorAll(".roster-tab").forEach((el) => {
+                el.classList.remove("active", "opacity-100", "ring-2", "ring-purple-600", "ring-blue-600", "ring-emerald-600", "ring-indigo-600", "ring-offset-2");
+                el.classList.add("opacity-70", "hover:opacity-100");
             });
             
             const activeBtn = document.getElementById(`tab-${tabId}`);
-            activeBtn.classList.remove('opacity-70', 'hover:opacity-100');
-            activeBtn.classList.add('active', 'opacity-100', 'ring-2', 'ring-offset-2');
+            activeBtn.classList.remove("opacity-70", "hover:opacity-100");
+            activeBtn.classList.add("active", "opacity-100", "ring-2", "ring-offset-2");
             
-            if (tabId === 'jadwal') activeBtn.classList.add('ring-purple-600');
-            if (tabId === 'rekap') activeBtn.classList.add('ring-blue-600');
-            if (tabId === 'konfirmasi') activeBtn.classList.add('ring-emerald-600');
+            if (tabId === "jadwal") activeBtn.classList.add("ring-purple-600");
+            if (tabId === "rekap") activeBtn.classList.add("ring-blue-600");
+            if (tabId === "konfirmasi") activeBtn.classList.add("ring-emerald-600");
+            if (tabId === "histori") activeBtn.classList.add("ring-indigo-600");
 
-            document.getElementById(`view-${tabId}`).classList.add('active');
+            document.getElementById(`view-${tabId}`).classList.add("active");
 
-            if(tabId === 'rekap') filterRekap('minggu');
-            if(tabId === 'konfirmasi') renderKonfirmasiPribadi();
+            if (tabId === "rekap") filterRekap("minggu");
+            if (tabId === "konfirmasi") renderKonfirmasiPribadi();
+            if (tabId === "histori") renderHistoriPenugasan();
         }
 
         async function fetchRosterData() {
@@ -258,18 +348,47 @@
                 const result = await res.json();
                 if (result.status === "success" && result.data) {
                     activeRoster = result.data;
-                    renderTable('rosterTableBody', '', activeRoster);
-                    if(document.getElementById('view-konfirmasi').classList.contains('active')) {
-                        renderKonfirmasiPribadi();
-                    }
+                    renderTable("rosterTableBody", "", activeRoster);
+                    renderKonfirmasiPribadi();
+                    renderHistoriPenugasan();
                 }
-            } catch(e) { console.error(e); }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function getDutyWindowInfo(rosterItem) {
+            const result = {
+                startDate: null,
+                deadlineDate: null,
+                isReadyForHadir: false,
+                isExpired: false
+            };
+            if (!rosterItem?.tanggal) return result;
+
+            const parts = String(rosterItem.tanggal).split("-").map(Number);
+            if (parts.length !== 3 || parts.some(isNaN)) return result;
+
+            const timeMatch = String(rosterItem.waktu || "00:00").match(/(\d{1,2})[:.](\d{1,2})/);
+            const hour = timeMatch ? parseInt(timeMatch[1], 10) : 0;
+            const minute = timeMatch ? parseInt(timeMatch[2], 10) : 0;
+
+            const startDate = new Date(parts[0], parts[1] - 1, parts[2], hour, minute, 0, 0);
+            const openHadirDate = new Date(startDate.getTime() - 30 * 60 * 1000);
+            const deadlineDate = new Date(startDate.getTime() + 3 * 60 * 60 * 1000);
+            const now = new Date();
+
+            result.startDate = startDate;
+            result.deadlineDate = deadlineDate;
+            result.isExpired = now > deadlineDate;
+            result.isReadyForHadir = now >= openHadirDate && !result.isExpired;
+            return result;
         }
 
         function renderTable(targetBodyId, filterText, dataset) {
             const tbody = document.getElementById(targetBodyId);
-            const keyword = filterText.toLowerCase().trim();
-            const filteredData = dataset.filter(r => 
+            const keyword = String(filterText || "").toLowerCase().trim();
+            const filteredData = (dataset || []).filter((r) =>
                 (r.nama_petugas && r.nama_petugas.toLowerCase().includes(keyword)) ||
                 (r.kategori_tugas && r.kategori_tugas.toLowerCase().includes(keyword)) ||
                 (r.jenis_ibadah && r.jenis_ibadah.toLowerCase().includes(keyword)) ||
@@ -281,253 +400,436 @@
                 return;
             }
 
-            let html = '';
-            filteredData.forEach(r => {
-                let displayPetugas = r.nama_petugas || '-';
-                
-                displayPetugas = displayPetugas.replace(/\(Hadir\)/gi, '<span class="text-emerald-600 font-bold text-[10px] bg-emerald-50 px-1 py-0.5 rounded ml-1 border border-emerald-200 inline-block">(Hadir)</span>');
-                displayPetugas = displayPetugas.replace(/\(Tidak Hadir[^)]*\)/gi, match => `<span class="text-rose-600 font-bold text-[10px] bg-rose-50 px-1.5 py-0.5 rounded ml-1 border border-rose-200 inline-block mt-1">${match}</span>`);
-                displayPetugas = displayPetugas.replace(/\(Tukar Jadwal[^)]*\)/gi, match => {
-                    let parsedMention = match.replace(/@([a-zA-Z0-9\s.]+)(?=\s-|\)|$)/g, '<span class="text-blue-600 bg-blue-100 px-1 py-0.5 rounded border border-blue-200 inline-block mx-0.5 shadow-sm">@$1</span>');
+            tbody.innerHTML = filteredData.map((r) => {
+                let displayPetugas = escapeHtml(r.nama_petugas || "-");
+                displayPetugas = displayPetugas.replace(/\((Hadir|Bersedia)\)/gi, '<span class="text-emerald-600 font-bold text-[10px] bg-emerald-50 px-1 py-0.5 rounded ml-1 border border-emerald-200 inline-block">($1)</span>');
+                displayPetugas = displayPetugas.replace(/\((Tidak Hadir|Berhalangan)[^)]*\)/gi, (match) => `<span class="text-rose-600 font-bold text-[10px] bg-rose-50 px-1.5 py-0.5 rounded ml-1 border border-rose-200 inline-block mt-1">${match}</span>`);
+                displayPetugas = displayPetugas.replace(/\(Tukar Jadwal[^)]*\)/gi, (match) => {
+                    const parsedMention = match.replace(/@([a-zA-Z0-9\s.]+)(?=\s-|\)|$)/g, '<span class="text-blue-600 bg-blue-100 px-1 py-0.5 rounded border border-blue-200 inline-block mx-0.5 shadow-sm">@$1</span>');
                     return `<span class="text-amber-700 font-bold text-[10px] bg-amber-50 px-1.5 py-0.5 rounded ml-1 border border-amber-200 inline-block mt-1 leading-relaxed">${parsedMention}</span>`;
                 });
 
-                html += `
+                return `
                     <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
                         <td class="px-4 py-3 align-top whitespace-nowrap">
-                            <div class="font-bold text-slate-800 text-xs">${r.tanggal}</div>
-                            <div class="text-[10px] text-slate-500 mt-0.5">${r.waktu || '-'} <br> <span class="text-purple-600 font-medium">${r.jenis_ibadah || '-'}</span></div>
+                            <div class="font-bold text-slate-800 text-xs">${escapeHtml(r.tanggal)}</div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(r.waktu || "-")} <br> <span class="text-purple-600 font-medium">${escapeHtml(r.jenis_ibadah || "-")}</span></div>
                         </td>
                         <td class="px-4 py-3 align-top whitespace-nowrap">
-                            <span class="inline-block px-2 py-1 bg-slate-100 text-slate-700 rounded text-[10px] font-bold border border-slate-200">${r.kategori_tugas || '-'}</span>
+                            <span class="inline-block px-2 py-1 bg-slate-100 text-slate-700 rounded text-[10px] font-bold border border-slate-200">${escapeHtml(r.kategori_tugas || "-")}</span>
                         </td>
                         <td class="px-4 py-3 font-semibold text-slate-800 text-xs whitespace-normal min-w-[140px] leading-relaxed">${displayPetugas}</td>
                     </tr>
                 `;
-            });
-            tbody.innerHTML = html;
+            }).join("");
         }
 
         function filterRekap(periode) {
-            document.querySelectorAll('.rekap-btn').forEach(el => {
-                el.classList.remove('bg-white', 'text-purple-700', 'shadow-sm');
-                el.classList.add('text-slate-600');
+            document.querySelectorAll(".rekap-btn").forEach((el) => {
+                el.classList.remove("bg-white", "text-purple-700", "shadow-sm");
+                el.classList.add("text-slate-600");
             });
-            document.getElementById(`btnRekap-${periode}`).classList.remove('text-slate-600');
-            document.getElementById(`btnRekap-${periode}`).classList.add('bg-white', 'text-purple-700', 'shadow-sm');
+            document.getElementById(`btnRekap-${periode}`)?.classList.remove("text-slate-600");
+            document.getElementById(`btnRekap-${periode}`)?.classList.add("bg-white", "text-purple-700", "shadow-sm");
 
             const now = new Date();
-            const filtered = activeRoster.filter(r => {
-                if(!r.tanggal) return false;
+            const filtered = activeRoster.filter((r) => {
+                if (!r.tanggal) return false;
                 const d = new Date(r.tanggal);
-                if (periode === 'tahun') return d.getFullYear() === now.getFullYear();
-                if (periode === 'bulan') return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-                if (periode === 'minggu') {
-                    const diffTime = d - now;
-                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                if (periode === "tahun") return d.getFullYear() === now.getFullYear();
+                if (periode === "bulan") return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+                if (periode === "minggu") {
+                    const diffDays = Math.ceil((d - now) / (1000 * 60 * 60 * 24));
                     return diffDays >= -1 && diffDays <= 7;
                 }
                 return true;
             });
-            renderTable('rekapTableBody', '', filtered);
+            renderTable("rekapTableBody", "", filtered);
         }
 
-        // --- RENDER KONFIRMASI (DETEKSI WAKTU & TOMBOL SELALU AKTIF) ---
         function renderKonfirmasiPribadi() {
-            const container = document.getElementById('jadwalPribadiArea');
-            if (currentUser.nama_lengkap === "Pelayan Tuhan" || !currentUser.nama_lengkap) {
+            const container = document.getElementById("jadwalPribadiArea");
+            if (!container) return;
+
+            const hasUserName = currentUser.nama_lengkap && currentUser.nama_lengkap !== "Pelayan Tuhan";
+            if (!hasUserName && !currentUser.isSecretariat) {
                 container.innerHTML = `<div class="p-4 bg-rose-50 border border-rose-200 rounded-xl text-center text-xs text-rose-600">Sistem tidak mendeteksi akun login Anda. Silakan login kembali dari halaman utama.</div>`;
                 return;
             }
 
-            const myName = currentUser.nama_lengkap.toLowerCase();
-            const myJadwal = activeRoster.filter(r => r.nama_petugas && r.nama_petugas.toLowerCase().includes(myName));
+            const myName = String(currentUser.nama_lengkap || "").toLowerCase();
+            const targetList = currentUser.isSecretariat
+                ? activeRoster
+                : activeRoster.filter((r) => r.nama_petugas && r.nama_petugas.toLowerCase().includes(myName));
 
-            if (myJadwal.length === 0) {
+            document.getElementById("konfirmasiHeading").innerText = currentUser.isSecretariat
+                ? "Konfirmasi & Koreksi Jadwal Pelayanan"
+                : "Jadwal Tugas Anda";
+
+            if (targetList.length === 0) {
                 container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6 italic border border-slate-200 rounded-xl bg-slate-50">Belum ada jadwal pelayanan atas nama Anda saat ini.</p>`;
                 return;
             }
 
-            const now = new Date();
-            let html = '';
+            container.innerHTML = targetList.map((r, idx) => {
+                const win = getDutyWindowInfo(r);
+                const isMine = hasUserName && String(r.nama_petugas || "").toLowerCase().includes(myName);
+                const itemPayload = escapeHtml(JSON.stringify(r));
 
-            myJadwal.forEach(r => {
-                // Kalkulasi Waktu Aktif KHUSUS HADIR (Tanggal Tugas + Jam Tugas + 30 Menit)
-                let isReadyForHadir = false;
-                if (r.tanggal && r.waktu) {
-                    const dutyDate = new Date(r.tanggal);
-                    const timeParts = r.waktu.split(/[:.]/); 
-                    
-                    if (timeParts.length >= 2) {
-                        dutyDate.setHours(parseInt(timeParts[0]), parseInt(timeParts[1]) + 30, 0); 
-                        if (now >= dutyDate) {
-                            isReadyForHadir = true;
-                        }
-                    }
+                let actionHtml = "";
+                if (win.isExpired && !currentUser.isSecretariat) {
+                    actionHtml = `
+                        <div class="mt-3 bg-slate-100 border border-slate-300 text-slate-600 rounded-lg px-3 py-2 text-[11px] font-semibold flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-lock"></i> Terkunci (Lewat Batas Waktu — Hubungi Sekretariat)
+                        </div>
+                    `;
+                } else if (win.isExpired && currentUser.isSecretariat) {
+                    actionHtml = `
+                        <button type="button" data-roster="${itemPayload}" onclick="openKonfFromEl(this, false, true)" class="w-full mt-3 bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 rounded-lg text-xs shadow-sm transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-user-shield"></i> Koreksi Kehadiran (Sekretariat)
+                        </button>
+                    `;
+                } else if (isMine || currentUser.isSecretariat) {
+                    const btnText = win.isReadyForHadir ? "Konfirmasi Kehadiran" : "Ajukan Batal / Tukar";
+                    const btnClass = win.isReadyForHadir ? "bg-emerald-600 hover:bg-emerald-700" : "bg-amber-500 hover:bg-amber-600";
+                    const iconClass = win.isReadyForHadir ? "fa-check" : "fa-right-left";
+                    actionHtml = `
+                        <button type="button" data-roster="${itemPayload}" onclick="openKonfFromEl(this, ${win.isReadyForHadir}, false)" class="w-full mt-3 ${btnClass} text-white font-bold py-2 rounded-lg text-xs shadow-sm transition flex items-center justify-center gap-2">
+                            <i class="fa-solid ${iconClass}"></i> ${btnText}
+                        </button>
+                    `;
                 }
 
-                // Tombol sekarang selalu aktif. Teks & Warna disesuaikan dengan waktu.
-                let btnText = isReadyForHadir ? "Konfirmasi Kehadiran" : "Ajukan Batal / Tukar";
-                let btnClass = isReadyForHadir ? "bg-emerald-600 hover:bg-emerald-700" : "bg-amber-500 hover:bg-amber-600";
-                let iconClass = isReadyForHadir ? "fa-check" : "fa-right-left";
-
-                let btnHtml = `<button onclick='bukaFormAksi(${JSON.stringify(r).replace(/'/g, "&#39;")}, ${isReadyForHadir})' class="w-full mt-3 ${btnClass} text-white font-bold py-2 rounded-lg text-xs shadow-sm transition flex items-center justify-center gap-2">
-                    <i class="fa-solid ${iconClass}"></i> ${btnText}
-                </button>`;
-
-                html += `
+                return `
                     <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm relative overflow-hidden">
-                        <div class="absolute top-0 right-0 bg-purple-100 text-purple-700 px-3 py-1 rounded-bl-lg text-[10px] font-bold">
-                            Tugas Anda
+                        <div class="absolute top-0 right-0 ${win.isExpired ? "bg-rose-100 text-rose-700" : "bg-purple-100 text-purple-700"} px-3 py-1 rounded-bl-lg text-[10px] font-bold">
+                            ${win.isExpired ? "Lewat Batas" : (isMine ? "Tugas Anda" : "Jadwal")}
                         </div>
-                        <p class="text-sm font-bold text-slate-900 mb-1">${r.tanggal} &bull; ${r.waktu}</p>
-                        <p class="text-xs text-slate-600 mb-3">${r.jenis_ibadah} - <span class="font-bold text-purple-600">${r.kategori_tugas}</span></p>
-                        ${btnHtml}
+                        <p class="text-sm font-bold text-slate-900 mb-1">${escapeHtml(r.tanggal)} &bull; ${escapeHtml(r.waktu)}</p>
+                        <p class="text-xs text-slate-600 mb-1">${escapeHtml(r.jenis_ibadah)} - <span class="font-bold text-purple-600">${escapeHtml(r.kategori_tugas)}</span></p>
+                        <p class="text-[11px] text-slate-500">Petugas: <span class="font-semibold text-slate-700">${escapeHtml(r.nama_petugas)}</span></p>
+                        ${actionHtml}
                     </div>
                 `;
-            });
-            container.innerHTML = html;
+            }).join("");
         }
 
-        let tempSelectedRoster = null;
-        
-        function bukaFormAksi(rosterItem, isReadyForHadir) {
-            tempSelectedRoster = rosterItem;
-            document.getElementById('konfIdTugas').value = rosterItem.id;
-            
-            // Logika Kunci/Buka Opsi Hadir
-            const optHadir = document.getElementById('optHadir');
-            const infoWaktu = document.getElementById('infoWaktuKonf');
+        function openKonfFromEl(el, isReadyForHadir, isOverride) {
+            try {
+                const rosterItem = JSON.parse(el.getAttribute("data-roster") || "{}");
+                bukaFormAksi(rosterItem, isReadyForHadir, isOverride);
+            } catch (e) {
+                console.error(e);
+            }
+        }
 
-            if (isReadyForHadir) {
+        function bukaFormAksi(rosterItem, isReadyForHadir, isOverride = false) {
+            const win = getDutyWindowInfo(rosterItem);
+            if (win.isExpired && !currentUser.isSecretariat) {
+                showModal("error", "Terkunci", "Batas waktu konfirmasi telah berakhir. Hanya Sekretariat/Admin yang dapat melakukan koreksi.");
+                return;
+            }
+
+            tempSelectedRoster = rosterItem;
+            document.getElementById("konfIdTugas").value = rosterItem.id;
+            document.getElementById("konfTargetPetugas").value = currentUser.nama_lengkap;
+            document.getElementById("konfIsOverride").value = isOverride ? "1" : "0";
+
+            const banner = document.getElementById("konfOverrideBanner");
+            banner.classList.toggle("hidden", !isOverride);
+
+            const optHadir = document.getElementById("optHadir");
+            const infoWaktu = document.getElementById("infoWaktuKonf");
+            if (isReadyForHadir || isOverride) {
                 optHadir.disabled = false;
-                optHadir.text = "Sedia / Hadir";
-                infoWaktu.classList.add('hidden');
+                optHadir.text = "Bersedia / Hadir";
+                infoWaktu.classList.add("hidden");
             } else {
                 optHadir.disabled = true;
-                optHadir.text = "Sedia / Hadir (Terkunci saat ini)";
-                infoWaktu.classList.remove('hidden');
+                optHadir.text = "Bersedia / Hadir (Terkunci saat ini)";
+                infoWaktu.classList.remove("hidden");
             }
-            
-            const modal = document.getElementById('formAksiModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+
+            const modal = document.getElementById("formAksiModal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
         }
 
         function closeFormAksi() {
-            const modal = document.getElementById('formAksiModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-            document.getElementById('konfStatus').value = "";
+            const modal = document.getElementById("formAksiModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+            document.getElementById("konfStatus").value = "";
+            document.getElementById("konfKeterangan").value = "";
             toggleTukarForm();
         }
 
         function toggleTukarForm() {
-            const val = document.getElementById('konfStatus').value;
-            const area = document.getElementById('areaTukar');
-            const inputKeterangan = document.getElementById('konfKeterangan');
-            
-            if (val === 'Tukar Jadwal' || val === 'Tidak Hadir') {
-                area.classList.remove('hidden');
-                inputKeterangan.required = true;
-                populatePenggantiDropdown(); // Tarik nama-nama petugas
+            const val = document.getElementById("konfStatus").value;
+            const area = document.getElementById("areaTukar");
+            const inputKeterangan = document.getElementById("konfKeterangan");
+            const isOverride = document.getElementById("konfIsOverride").value === "1";
+
+            if (val === "Tukar Jadwal" || val === "Berhalangan" || isOverride) {
+                area.classList.remove("hidden");
+                inputKeterangan.required = val === "Tukar Jadwal" || val === "Berhalangan" || isOverride;
+                populatePenggantiDropdown();
             } else {
-                area.classList.add('hidden');
+                area.classList.add("hidden");
                 inputKeterangan.required = false;
             }
         }
 
         function populatePenggantiDropdown() {
-            const select = document.getElementById('konfPengganti');
-            let allNames = [];
-            activeRoster.forEach(r => {
-                if(r.nama_petugas) {
-                    let splitNames = r.nama_petugas.split(','); 
-                    splitNames.forEach(n => {
-                        let cleanName = n.replace(/\(.*\)/g, '').trim(); 
-                        if(cleanName && !allNames.includes(cleanName)) allNames.push(cleanName);
-                    });
-                }
+            const select = document.getElementById("konfPengganti");
+            const namesSet = new Set();
+            activeRoster.forEach((r) => {
+                if (!r.nama_petugas) return;
+                r.nama_petugas.split(",").forEach((n) => {
+                    const clean = n.replace(/\(.*\)/g, "").trim();
+                    if (clean && clean.toLowerCase() !== currentUser.nama_lengkap.toLowerCase()) {
+                        namesSet.add(clean);
+                    }
+                });
             });
-            allNames.sort();
-            
-            let html = '<option value="">-- Kosongkan jika belum ada --</option>';
-            allNames.forEach(name => {
-                if(name.toLowerCase() !== currentUser.nama_lengkap.toLowerCase()) {
-                    html += `<option value="${name}">${name}</option>`;
-                }
-            });
-            select.innerHTML = html;
+
+            const sorted = Array.from(namesSet).sort((a, b) => a.localeCompare(b, "id"));
+            select.innerHTML = `<option value="">-- Kosongkan jika belum ada --</option>` +
+                sorted.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
         }
 
         async function submitKonfirmasi(e) {
             e.preventDefault();
-            const btn = document.getElementById('btnSubmitKonf');
+            const isOverride = document.getElementById("konfIsOverride").value === "1";
+            const win = getDutyWindowInfo(tempSelectedRoster);
+            if (win.isExpired && !currentUser.isSecretariat) {
+                showModal("error", "Ditolak", "Batas waktu konfirmasi sudah lewat.");
+                return;
+            }
+
+            const btn = document.getElementById("btnSubmitKonf");
             btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Memproses...`;
             btn.disabled = true;
 
-            const status = document.getElementById('konfStatus').value;
-            const pengganti = document.getElementById('konfPengganti').value;
-            const keterangan = document.getElementById('konfKeterangan').value;
-            
+            const status = document.getElementById("konfStatus").value;
+            const pengganti = document.getElementById("konfPengganti").value;
+            const keterangan = document.getElementById("konfKeterangan").value.trim();
+
             let detailStatus = status;
-            if (status === 'Tukar Jadwal' || status === 'Tidak Hadir') {
+            if (status === "Tukar Jadwal" || status === "Berhalangan") {
                 if (pengganti) detailStatus += ` diganti @${pengganti}`;
                 if (keterangan) detailStatus += ` - ${keterangan}`;
+            } else if (keterangan) {
+                detailStatus += ` - ${keterangan}`;
             }
-            
-            let catatanTambahan = status === 'Hadir' ? ` (Hadir)` : ` (${detailStatus})`;
+            if (isOverride) detailStatus += " [Koreksi Sekretariat]";
 
-            let currentFullString = tempSelectedRoster.nama_petugas;
-            let myName = currentUser.nama_lengkap;
-            
-            let escapeRegex = (string) => string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            let nameRegex = new RegExp(escapeRegex(myName) + "\\s*(?:\\(.*?\\))?", "gi");
-            
+            const catatanTambahan = ` (${detailStatus})`;
+            const currentFullString = tempSelectedRoster.nama_petugas || "";
+            const myName = currentUser.nama_lengkap;
+            const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const nameRegex = new RegExp(escapeRegex(myName) + "\\s*(?:\\(.*?\\))?", "gi");
+
             let namaUpdate = currentFullString.replace(nameRegex, myName + catatanTambahan);
-            
-            if(namaUpdate === currentFullString && !currentFullString.toLowerCase().includes(myName.toLowerCase())) {
-                 namaUpdate = currentFullString + ", " + myName + catatanTambahan;
+            if (namaUpdate === currentFullString && !currentFullString.toLowerCase().includes(myName.toLowerCase())) {
+                namaUpdate = currentFullString ? `${currentFullString}, ${myName}${catatanTambahan}` : `${myName}${catatanTambahan}`;
             }
 
             const payload = {
                 action: "updateRoster",
                 roster_id: tempSelectedRoster.id,
-                nama_petugas: namaUpdate
+                nama_petugas: namaUpdate,
+                admin_id: currentUser.id,
+                admin_nama: currentUser.nama_lengkap,
+                admin_role: currentUser.role,
+                post_deadline_override: isOverride,
+                catatan_log: isOverride
+                    ? `Koreksi kehadiran lewat batas waktu (${tempSelectedRoster.id}): ${detailStatus}`
+                    : `Konfirmasi roster (${tempSelectedRoster.id}): ${detailStatus}`
             };
 
             try {
                 await fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(payload) });
                 closeFormAksi();
-                showModal('success', 'Terkirim', 'Status pelayanan Anda telah diperbarui.');
+                showModal("success", "Terkirim", "Status pelayanan Anda telah diperbarui.");
                 fetchRosterData();
             } catch (err) {
-                showModal('error', 'Gagal', 'Terjadi kesalahan sistem.');
+                showModal("error", "Gagal", "Terjadi kesalahan sistem.");
             } finally {
-                btn.innerHTML = `Kirim Laporan`;
+                btn.innerHTML = "Kirim Laporan";
                 btn.disabled = false;
             }
         }
 
+        function setHistoriScope(scope) {
+            if (scope === "global" && !currentUser.isSecretariat) return;
+            historiScopeMode = scope;
+            syncHistoriScopeButtons();
+            renderHistoriPenugasan();
+        }
+
+        function syncHistoriScopeButtons() {
+            const mineBtn = document.getElementById("histScope-mine");
+            const globalBtn = document.getElementById("histScope-global");
+            if (!mineBtn || !globalBtn) return;
+
+            mineBtn.className = historiScopeMode === "mine"
+                ? "px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm"
+                : "px-3 py-1.5 rounded-lg text-xs font-bold text-indigo-700";
+            globalBtn.className = historiScopeMode === "global"
+                ? "px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm"
+                : "px-3 py-1.5 rounded-lg text-xs font-bold text-indigo-700";
+        }
+
+        function setHistoriFilter(mode) {
+            historiFilterMode = mode;
+            document.querySelectorAll(".hist-filter-btn").forEach((btn) => {
+                btn.classList.remove("bg-white", "text-indigo-700", "shadow-sm");
+                btn.classList.add("text-slate-600");
+            });
+            const active = document.getElementById(`histFilter-${mode}`);
+            if (active) {
+                active.classList.remove("text-slate-600");
+                active.classList.add("bg-white", "text-indigo-700", "shadow-sm");
+            }
+            renderHistoriPenugasan();
+        }
+
+        function parseRosterHistoryEntries(rosterList) {
+            const entries = [];
+            (rosterList || []).forEach((r) => {
+                const win = getDutyWindowInfo(r);
+                const rawPetugas = String(r.nama_petugas || "").trim();
+                const parts = rawPetugas ? rawPetugas.split(",").map((p) => p.trim()).filter(Boolean) : ["-"];
+
+                parts.forEach((part) => {
+                    const noteMatch = part.match(/\(([^)]+)\)\s*$/);
+                    const note = noteMatch ? noteMatch[1].trim() : "";
+                    const petugasNama = noteMatch ? part.replace(/\(([^)]+)\)\s*$/, "").trim() : part;
+
+                    let status = "Menunggu Konfirmasi";
+                    let statusGroup = "pending";
+                    let pengganti = "-";
+                    let alasan = "-";
+
+                    if (/\b(hadir|bersedia)\b/i.test(note)) {
+                        status = "Bersedia";
+                        statusGroup = "bersedia";
+                    } else if (/tidak hadir|berhalangan|tukar jadwal/i.test(note)) {
+                        status = /tukar jadwal/i.test(note) ? "Berhalangan (Tukar)" : "Berhalangan";
+                        statusGroup = "berhalangan";
+
+                        const mentionMatch = note.match(/@([^\-\[\)]+)/);
+                        if (mentionMatch) pengganti = mentionMatch[1].trim();
+
+                        const reasonMatch = note.match(/\s-\s*([^\[\)]+)/);
+                        if (reasonMatch) alasan = reasonMatch[1].trim();
+                        else if (!mentionMatch && note) alasan = note.replace(/^(tidak hadir|berhalangan|tukar jadwal)\s*/i, "").trim() || "-";
+                    } else if (win.isExpired) {
+                        status = "Lewat Batas (Perlu Koreksi)";
+                        statusGroup = "expired";
+                        alasan = "Tanpa konfirmasi hingga melewati batas waktu";
+                    } else if (note) {
+                        alasan = note;
+                    }
+
+                    entries.push({
+                        tanggal: r.tanggal || "-",
+                        waktu: r.waktu || "-",
+                        jenis_ibadah: r.jenis_ibadah || "-",
+                        kategori_tugas: r.kategori_tugas || "-",
+                        petugas: petugasNama || "-",
+                        status,
+                        statusGroup,
+                        alasan,
+                        pengganti
+                    });
+                });
+            });
+            return entries;
+        }
+
+        function renderHistoriPenugasan() {
+            const tbody = document.getElementById("historiTableBody");
+            const desc = document.getElementById("historiScopeDesc");
+            if (!tbody) return;
+
+            const myName = String(currentUser.nama_lengkap || "").toLowerCase();
+            const hasUserName = myName && myName !== "pelayan tuhan";
+            const showGlobal = currentUser.isSecretariat && historiScopeMode === "global";
+
+            if (desc) {
+                desc.innerText = showGlobal
+                    ? "Mode Sekretariat: menampilkan histori global seluruh petugas."
+                    : "Mode Pribadi: hanya menampilkan histori penugasan dan kehadiran akun Anda.";
+            }
+
+            if (!showGlobal && !hasUserName) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-rose-500 font-medium">Silakan login melalui aplikasi utama untuk melihat histori pribadi Anda.</td></tr>`;
+                return;
+            }
+
+            const keyword = String(document.getElementById("historiSearchInput")?.value || "").toLowerCase().trim();
+            const rows = parseRosterHistoryEntries(activeRoster).filter((item) => {
+                if (!showGlobal && !item.petugas.toLowerCase().includes(myName) && !item.pengganti.toLowerCase().includes(myName)) {
+                    return false;
+                }
+                if (historiFilterMode !== "all" && item.statusGroup !== historiFilterMode) return false;
+                if (!keyword) return true;
+                return [item.tanggal, item.jenis_ibadah, item.kategori_tugas, item.petugas, item.status, item.alasan, item.pengganti]
+                    .some((v) => String(v).toLowerCase().includes(keyword));
+            });
+
+            if (rows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400 italic">Belum ada histori penugasan yang sesuai.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = rows.map((item) => {
+                const badgeClass =
+                    item.statusGroup === "bersedia"
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : item.statusGroup === "berhalangan"
+                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            : item.statusGroup === "expired"
+                                ? "bg-amber-50 text-amber-800 border-amber-300"
+                                : "bg-slate-100 text-slate-600 border-slate-200";
+
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-4 py-3 align-top whitespace-nowrap">
+                            <div class="font-bold text-slate-800">${escapeHtml(item.tanggal)}</div>
+                            <div class="text-[11px] text-slate-500">${escapeHtml(item.waktu)} • <span class="text-purple-600 font-medium">${escapeHtml(item.jenis_ibadah)}</span></div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(item.kategori_tugas)}</div>
+                        </td>
+                        <td class="px-4 py-3 align-top font-semibold text-slate-800">${escapeHtml(item.petugas)}</td>
+                        <td class="px-4 py-3 align-top whitespace-nowrap">
+                            <span class="inline-block px-2 py-0.5 rounded border text-[10px] font-bold ${badgeClass}">${escapeHtml(item.status)}</span>
+                        </td>
+                        <td class="px-4 py-3 align-top text-slate-600">${escapeHtml(item.alasan)}</td>
+                        <td class="px-4 py-3 align-top font-medium text-blue-700">${escapeHtml(item.pengganti)}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
         function showModal(type, title, message) {
-            const modal = document.getElementById('rosterModal');
-            document.getElementById('modalTitle').innerText = title;
-            document.getElementById('modalMessage').innerText = message;
-            
-            const icon = document.getElementById('modalIcon');
-            icon.className = type === 'success' ? 'fa-solid fa-circle-check text-4xl text-emerald-500 mb-3' : 'fa-solid fa-triangle-exclamation text-4xl text-rose-500 mb-3';
-            
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            const modal = document.getElementById("rosterModal");
+            document.getElementById("modalTitle").innerText = title;
+            document.getElementById("modalMessage").innerText = message;
+            const icon = document.getElementById("modalIcon");
+            icon.className = type === "success" ? "fa-solid fa-circle-check text-4xl text-emerald-500 mb-3" : "fa-solid fa-triangle-exclamation text-4xl text-rose-500 mb-3";
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
         }
 
         function closeModal() {
-            document.getElementById('rosterModal').classList.add('hidden');
-            document.getElementById('rosterModal').classList.remove('flex');
+            const modal = document.getElementById("rosterModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
         }
 
-        // Inisialisasi
-        window.addEventListener('DOMContentLoaded', () => {
+        window.addEventListener("DOMContentLoaded", () => {
             detectUser();
             fetchRosterData();
         });
