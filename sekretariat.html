@@ -222,42 +222,134 @@
             }
         }, { once: true });
 
-        // --- 1. VALIDASI SESI LOGIN ---
-        document.addEventListener("DOMContentLoaded", () => {
-            const sessionData = sessionStorage.getItem("user_gereja") || localStorage.getItem("user_gereja");
-            
-            if (sessionData) {
-                try {
-                    const user = JSON.parse(sessionData);
-                    const role = (user.adminRole || user.role || user.status_pelayanan || "").toLowerCase().trim();
-                    
-                    if (
-                        role.includes("super") || 
-                        role.includes("admin") || 
-                        role.includes("sekret") || 
-                        role.includes("sekert") || 
-                        role.includes("pendeta") || 
-                        role.includes("multi") || 
-                        role.includes("media")
-                    ) {
-                        const adminObj = {
-                            id: user.id || user.nomor_hp || user.username || "ADMIN",
-                            nama: user.nama_lengkap || user.nama || "Pengurus",
-                            role: user.adminRole || user.role || user.status_pelayanan || "Pengurus"
-                        };
-                        currentAdminSession = adminObj;
-                        sessionStorage.setItem("admin_gereja", JSON.stringify(adminObj));
-                        renderAdminDashboard(adminObj);
-                        startRealtimePolling();
-                        return;
-                    }
-                } catch (e) {
-                    console.error("Gagal parse data sesi:", e);
-                }
+        // --- 1. VALIDASI SESI LOGIN (CERDAS) ---
+        function classifySessionAccess() {
+            const rawSession = sessionStorage.getItem("user_gereja") || localStorage.getItem("user_gereja");
+            if (!rawSession) {
+                return { status: "NOT_LOGGED_IN", user: null };
             }
-            
-            alert("Akses Ditolak! 🛑\nAnda harus login melalui aplikasi utama menggunakan akun pengurus.");
-            window.location.replace("/");
+
+            let user = null;
+            try {
+                user = JSON.parse(rawSession);
+            } catch (e) {
+                console.error("Gagal parse data sesi:", e);
+                return { status: "ACCESS_DENIED", user: null, detail: "Data sesi rusak atau tidak valid." };
+            }
+
+            if (!user || typeof user !== "object") {
+                return { status: "ACCESS_DENIED", user: null, detail: "Format sesi tidak dikenali." };
+            }
+
+            const statusFlag = String(user.status || user.account_status || user.status_akun || "").toLowerCase().trim();
+            if (["blocked", "banned", "suspended", "nonaktif", "inactive", "ditolak", "revoked"].includes(statusFlag)) {
+                return { status: "ACCESS_DENIED", user, detail: "Status akun sedang dibatasi atau tidak aktif." };
+            }
+
+            const hasIdentity = Boolean(user.id || user.nomor_hp || user.no_whatsapp || user.username || user.nama_lengkap || user.nama);
+            if (!hasIdentity) {
+                return { status: "NOT_LOGGED_IN", user };
+            }
+
+            const roleCandidates = [user.adminRole, user.role, user.status_pelayanan]
+                .map((v) => String(v || "").trim())
+                .filter(Boolean);
+            const roleCombined = roleCandidates.join(" ").toLowerCase();
+
+            const allowedKeywords = ["super", "admin", "sekret", "sekert", "pendeta", "multi", "media"];
+            const hasAllowedRole = allowedKeywords.some((kw) => roleCombined.includes(kw));
+
+            if (hasAllowedRole) {
+                const primaryRole = user.adminRole || user.role || user.status_pelayanan || "Pengurus";
+                return {
+                    status: "ALLOWED",
+                    adminObj: {
+                        id: user.id || user.nomor_hp || user.no_whatsapp || user.username || "ADMIN",
+                        nama: user.nama_lengkap || user.nama || "Pengurus",
+                        role: primaryRole
+                    }
+                };
+            }
+
+            return {
+                status: "NO_PERMISSION",
+                user,
+                roleLabel: roleCandidates[0] || "Jemaat"
+            };
+        }
+
+        function showAccessPopupAndRedirect(checkResult) {
+            const configs = {
+                NOT_LOGGED_IN: {
+                    title: "Belum Login",
+                    badge: "🔐 Sesi Kosong",
+                    message: "Anda belum masuk ke sistem. Silakan login terlebih dahulu melalui aplikasi utama.",
+                    tone: "amber"
+                },
+                NO_PERMISSION: {
+                    title: "Tidak Memiliki Hak Akses",
+                    badge: "🚫 Role Terbatas",
+                    message: `Akun ${checkResult.user?.nama_lengkap || checkResult.user?.nama || "ini"} (${checkResult.roleLabel || "Jemaat"}) tidak memiliki hak akses ke Panel Sekretariat.`,
+                    tone: "orange"
+                },
+                ACCESS_DENIED: {
+                    title: "Akses Ditolak",
+                    badge: "🛑 Verifikasi Gagal",
+                    message: checkResult.detail || "Sesi tidak dapat diverifikasi. Silakan login ulang menggunakan akun pengurus yang sah.",
+                    tone: "rose"
+                }
+            };
+
+            const cfg = configs[checkResult.status] || configs.ACCESS_DENIED;
+            const redirectNow = () => window.location.replace("/");
+
+            const modal = document.createElement("div");
+            modal.className = "fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[99999] flex items-center justify-center p-4";
+            modal.innerHTML = `
+                <div class="bg-white border border-slate-200 rounded-2xl shadow-2xl max-w-sm w-full p-5 space-y-4 text-slate-800">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">${escapeHtml(cfg.badge)}</span>
+                        <span class="text-[10px] font-mono text-slate-400">${escapeHtml(checkResult.status)}</span>
+                    </div>
+                    <div class="space-y-1">
+                        <h2 class="text-base font-extrabold text-slate-900">${escapeHtml(cfg.title)}</h2>
+                        <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(cfg.message)}</p>
+                    </div>
+                    <button type="button" id="btnRedirectAuth" class="w-full bg-slate-900 hover:bg-slate-800 text-white py-2.5 rounded-xl text-xs font-bold transition">
+                        Kembali ke Aplikasi Utama
+                    </button>
+                </div>
+            `;
+
+            document.body.appendChild(modal);
+            const btn = modal.querySelector("#btnRedirectAuth");
+            let redirected = false;
+            const safeRedirect = () => {
+                if (redirected) return;
+                redirected = true;
+                redirectNow();
+            };
+
+            btn.addEventListener("click", safeRedirect);
+            setTimeout(safeRedirect, 3500);
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const check = classifySessionAccess();
+
+            if (check.status === "ALLOWED") {
+                currentAdminSession = check.adminObj;
+                sessionStorage.setItem("admin_gereja", JSON.stringify(check.adminObj));
+                renderAdminDashboard(check.adminObj);
+                startRealtimePolling();
+                return;
+            }
+
+            if (check.status === "ACCESS_DENIED") {
+                sessionStorage.removeItem("admin_gereja");
+            }
+
+            showAccessPopupAndRedirect(check);
         });
 
         // --- 2. DASHBOARD SEKRETARIAT ---
