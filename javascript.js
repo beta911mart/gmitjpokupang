@@ -610,6 +610,13 @@ function renderAuthPageForAction(callbackOnSuccess, isBack = false) {
                     <input type="password" maxlength="4" id="loginPin" required placeholder="Cth: 7899" class="w-full p-3 bg-slate-900 border border-slate-800 rounded-xl text-sm text-white outline-none focus:border-purple-500">
                 </div>
                 <button type="submit" id="btnLoginSubmit" class="w-full bg-purple-600 text-white py-3 rounded-xl font-semibold text-sm shadow-md hover:bg-purple-700 transition duration-500">Masuk</button>
+
+                <div class="pt-3 border-t border-slate-800/80 text-center space-y-2">
+                    <p class="text-xs text-slate-400">Belum punya akun?</p>
+                    <button type="button" onclick="goToRegisterTabFromLogin()" class="w-full bg-slate-900 hover:bg-slate-800 text-emerald-400 border border-emerald-500/40 py-2.5 rounded-xl font-semibold text-xs transition duration-300">
+                        Buat Akun
+                    </button>
+                </div>
             </form>
             
             <form id="formRegister" onsubmit="handleRegisterForAction(event)" class="space-y-4 hidden">
@@ -631,6 +638,17 @@ function renderAuthPageForAction(callbackOnSuccess, isBack = false) {
             </form>
         </div>
     `;
+}
+
+function goToRegisterTabFromLogin() {
+    if (typeof toggleAuthTab === "function") {
+        toggleAuthTab("register");
+    }
+    const regNama = document.getElementById("regNama");
+    if (regNama) {
+        regNama.scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(() => regNama.focus(), 200);
+    }
 }
 
 /**
