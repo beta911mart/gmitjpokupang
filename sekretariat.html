@@ -9,7 +9,7 @@
     <style>
         @keyframes pulseRed {
             0%, 100% { background-color: rgb(239 68 68); color: white; box-shadow: 0 0 15px rgba(239, 68, 68, 0.8); }
-            50% { background-color: rgb(185 28 28); color: white; box-shadow: 0 0 5px rgba(185, 28 28, 0.4); }
+            50% { background-color: rgb(185 28 28); color: white; box-shadow: 0 0 5px rgba(185, 28, 28, 0.4); }
         }
         .animate-blink-red {
             animation: pulseRed 1s infinite ease-in-out;
@@ -39,6 +39,52 @@
         <main class="flex-1 flex flex-col">
             <!-- Konten dinamis dimuat di sini -->
         </main>
+    </div>
+
+    <!-- Modal Koreksi Kehadiran Lewat Batas Waktu (Sekretariat) -->
+    <div id="rosterCorrectionModal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[9999] hidden items-center justify-center p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4">
+            <div class="flex justify-between items-start border-b border-slate-100 pb-3">
+                <div>
+                    <h3 class="font-bold text-sm text-slate-900">🛠️ Koreksi Kehadiran (Lewat Batas Waktu)</h3>
+                    <p id="corrRosterMeta" class="text-[11px] text-slate-500 mt-0.5">-</p>
+                </div>
+                <button type="button" onclick="closeRosterCorrectionModal()" class="text-slate-400 hover:text-slate-700 text-sm font-bold">✕</button>
+            </div>
+
+            <form onsubmit="handleSubmitRosterCorrection(event)" class="space-y-3">
+                <input type="hidden" id="corrRosterId">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Petugas yang Dikoreksi *</label>
+                    <select id="corrPetugasSelect" onchange="syncCorrPetugasManual()" class="w-full p-2.5 border border-slate-300 rounded-xl text-xs bg-white outline-none focus:border-purple-600"></select>
+                    <input type="text" id="corrPetugasManual" placeholder="Atau ketik nama petugas..." class="mt-2 w-full p-2.5 border border-slate-300 rounded-xl text-xs outline-none focus:border-purple-600">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Status Final *</label>
+                    <select id="corrStatus" required class="w-full p-2.5 border border-slate-300 rounded-xl text-xs bg-white outline-none focus:border-purple-600">
+                        <option value="Bersedia">Bersedia / Hadir</option>
+                        <option value="Berhalangan">Berhalangan (Tidak Hadir)</option>
+                        <option value="Tukar Jadwal">Tukar Jadwal / Pengganti</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Pengganti (Opsional)</label>
+                    <input type="text" id="corrPengganti" placeholder="Contoh: Budi Santoso" class="w-full p-2.5 border border-slate-300 rounded-xl text-xs outline-none focus:border-purple-600">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Alasan / Catatan Koreksi *</label>
+                    <textarea id="corrAlasan" rows="2" required placeholder="Contoh: Kendala jaringan saat ibadah, terpantau hadir di gereja..." class="w-full p-2.5 border border-slate-300 rounded-xl text-xs outline-none focus:border-purple-600"></textarea>
+                </div>
+
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeRosterCorrectionModal()" class="w-1/3 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl text-xs font-bold transition">Batal</button>
+                    <button type="submit" id="btnSubmitCorrection" class="w-2/3 bg-amber-600 hover:bg-amber-700 text-white py-2.5 rounded-xl text-xs font-bold transition shadow-sm">Simpan Koreksi</button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <!-- AUDIO NOTIFIKASI DI-EMBED SECARA PROGRAMATIK -->
@@ -134,10 +180,6 @@
             return { id: "GUEST_UNVERIFIED", nama: "Pengurus", role: "Guest" };
         }
 
-        function getSafeAdminId() {
-            return getActiveAdminSession().id;
-        }
-
         // --- HELPER PARSE & FETCH GAS ---
         async function parseGasResponse(res) {
             const rawText = await res.text();
@@ -198,6 +240,18 @@
             const [y, m, d] = ymd.split("-").map(Number);
             const endOfEventDay = new Date(y, m - 1, d, 23, 59, 59, 999);
             return Date.now() > endOfEventDay.getTime();
+        }
+
+        function isRosterPastDeadline(rosterItem) {
+            const ymd = formatDateInputValue(rosterItem?.tanggal);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return false;
+            const [y, m, d] = ymd.split("-").map(Number);
+            const timeMatch = String(rosterItem?.waktu || "00:00").match(/(\d{1,2})[:.](\d{1,2})/);
+            const hour = timeMatch ? parseInt(timeMatch[1], 10) : 0;
+            const minute = timeMatch ? parseInt(timeMatch[2], 10) : 0;
+            const startDate = new Date(y, m - 1, d, hour, minute, 0, 0);
+            const deadlineDate = new Date(startDate.getTime() + 3 * 60 * 60 * 1000);
+            return Date.now() > deadlineDate.getTime();
         }
 
         function getProxiedImageUrl(rawUrl, width = 600) {
@@ -408,7 +462,7 @@
 
                         <button onclick="loadRosterForm()" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm text-left hover:border-slate-400 hover:bg-slate-50 transition">
                             <h3 class="font-bold text-xs text-slate-900">📋 Input Roster</h3>
-                            <p class="text-[11px] text-slate-500 mt-1">Jadwal tugas pelayanan.</p>
+                            <p class="text-[11px] text-slate-500 mt-1">Jadwal & koreksi kehadiran.</p>
                         </button>
 
                         <button onclick="loadActivityLogs()" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm text-left hover:border-slate-400 hover:bg-slate-50 transition">
@@ -726,9 +780,9 @@
             
             const waitList = [];
             if (fotoUrlDatabase && String(fotoUrlDatabase).trim() !== "" && fotoUrlDatabase !== "-") {
-                const safeUrl = getProxiedImageUrl(fotoUrlDatabase, 200);
+                const safeImg = getProxiedImageUrl(fotoUrlDatabase, 200);
                 fotoImg.crossOrigin = "anonymous";
-                fotoImg.src = safeUrl;
+                fotoImg.src = safeImg;
                 fotoImg.classList.remove("hidden");
                 placeholder?.classList.add("hidden");
                 labelFoto?.classList.add("hidden");
@@ -1010,7 +1064,7 @@
             }
         }
 
-        // --- 6. KELOLA KEGIATAN (AUTO-HAPUS LEWAT TANGGAL, LIST, EDIT & HAPUS) ---
+        // --- 6. KELOLA KEGIATAN ---
         async function loadEventForm() {
             const area = document.getElementById("adminContentArea");
             area.innerHTML = `
@@ -1462,7 +1516,7 @@
                     <div class="space-y-4 w-full">
                         <div>
                             <h3 class="font-bold text-sm">Riwayat Aktivitas Pengurus / Sekretariat</h3>
-                            <p class="text-xs text-slate-500">Mencatat aksi approve, verifikasi, atau input data.</p>
+                            <p class="text-xs text-slate-500">Mencatat aksi approve, verifikasi, koreksi roster, atau input data.</p>
                         </div>
                         <div class="overflow-x-auto bg-slate-50 border border-slate-200 rounded-xl max-h-[500px] overflow-y-auto w-full">
                             <table class="w-full text-left text-xs border-collapse">
@@ -1749,7 +1803,7 @@
             };
         }
 
-        // --- 12. KELOLA JADWAL PELAYANAN (ROSTER - KATEGORI TERSINKRONISASI) ---
+        // --- 12. KELOLA JADWAL PELAYANAN (ROSTER + KOREKSI LEWAT BATAS) ---
         function loadRosterForm() {
             const area = document.getElementById("adminContentArea");
             const categoryOptions = ROSTER_CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
@@ -1759,15 +1813,15 @@
                     <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm w-full space-y-4">
                         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 border-b border-slate-100 pb-3">
                             <div>
-                                <h3 class="font-bold text-sm text-slate-900">Daftar Petugas Baru (Roster)</h3>
-                                <p class="text-[11px] text-slate-500">Jadwal tugas pelayanan yang akan datang.</p>
+                                <h3 class="font-bold text-sm text-slate-900">Daftar Petugas & Koreksi Kehadiran (Roster)</h3>
+                                <p class="text-[11px] text-slate-500">Jadwal yang lewat batas waktu dapat dikoreksi oleh Sekretariat/Admin.</p>
                             </div>
                             
-                            <div class="flex items-center gap-2 w-full md:w-auto">
-                                <select id="filterTanggal" onchange="applyRosterFilter()" class="w-full md:w-auto bg-slate-50 border border-slate-300 text-xs rounded-lg px-2 py-2 outline-none focus:ring-1 focus:ring-purple-500 text-slate-700 font-medium">
+                            <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                                <select id="filterTanggal" onchange="applyRosterFilter()" class="w-full sm:w-auto bg-slate-50 border border-slate-300 text-xs rounded-lg px-2 py-2 outline-none focus:ring-1 focus:ring-purple-500 text-slate-700 font-medium">
                                     <option value="Semua">Semua Tanggal</option>
                                 </select>
-                                <select id="filterKategori" onchange="applyRosterFilter()" class="w-full md:w-auto bg-slate-50 border border-slate-300 text-xs rounded-lg px-2 py-2 outline-none focus:ring-1 focus:ring-purple-500 text-slate-700 font-medium">
+                                <select id="filterKategori" onchange="applyRosterFilter()" class="w-full sm:w-auto bg-slate-50 border border-slate-300 text-xs rounded-lg px-2 py-2 outline-none focus:ring-1 focus:ring-purple-500 text-slate-700 font-medium">
                                     <option value="Semua">Semua Kategori</option>
                                     ${categoryOptions}
                                 </select>
@@ -1779,7 +1833,7 @@
                         </div>
                         
                         <div id="rosterListLoading" class="text-xs text-slate-400 py-4 text-center animate-pulse">Memuat daftar petugas...</div>
-                        <div id="rosterListWrapper" class="space-y-3 hidden max-h-[350px] overflow-y-auto pr-2"></div>
+                        <div id="rosterListWrapper" class="space-y-3 hidden max-h-[380px] overflow-y-auto pr-2"></div>
                     </div>
 
                     <div id="rosterFormContainer" class="hidden bg-slate-900 p-6 rounded-2xl border border-slate-800 shadow-xl w-full transition-all duration-300">
@@ -1952,22 +2006,119 @@
             wrapper.innerHTML = filteredData.map(r => {
                 const dateObj = new Date(r.tanggal);
                 const formatTgl = !isNaN(dateObj) ? dateObj.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }) : r.tanggal;
+                const pastDeadline = isRosterPastDeadline(r);
+
                 return `
-                    <div class="bg-slate-50 border border-slate-200 p-3.5 rounded-xl flex justify-between items-center gap-3 hover:border-purple-300 transition">
+                    <div class="bg-slate-50 border ${pastDeadline ? 'border-amber-300' : 'border-slate-200'} p-3.5 rounded-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 hover:border-purple-300 transition">
                         <div class="space-y-0.5 flex-1">
-                            <h4 class="text-xs font-bold text-slate-900">${escapeHtml(r.jenis_ibadah)}</h4>
+                            <div class="flex items-center gap-2">
+                                <h4 class="text-xs font-bold text-slate-900">${escapeHtml(r.jenis_ibadah)}</h4>
+                                ${pastDeadline ? `<span class="bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded text-[9px] font-bold">Lewat Batas</span>` : ''}
+                            </div>
                             <p class="text-[11px] text-slate-600">📅 ${escapeHtml(formatTgl)} • ⏰ ${escapeHtml(r.waktu)}</p>
                             <p class="text-[11px] text-slate-800 mt-1.5">
                                 <span class="bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded mr-1 font-semibold">${escapeHtml(r.kategori_tugas)}</span> 
                                 <span class="font-medium">${escapeHtml(r.nama_petugas)}</span>
                             </p>
                         </div>
-                        <div class="shrink-0">
-                            <button onclick="prepareEditRoster('${escapeJsAttr(r.id)}')" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-[10px] font-semibold transition flex items-center gap-1 shadow-sm">✏️ Edit</button>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            ${pastDeadline ? `<button type="button" onclick="openRosterCorrectionModal('${escapeJsAttr(r.id)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-[10px] font-semibold transition shadow-sm">🛠️ Koreksi Kehadiran</button>` : ''}
+                            <button type="button" onclick="prepareEditRoster('${escapeJsAttr(r.id)}')" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-[10px] font-semibold transition shadow-sm">✏️ Edit</button>
                         </div>
                     </div>
                 `;
             }).join('');
+        }
+
+        function openRosterCorrectionModal(rosterId) {
+            const target = (window.rosterCacheList || []).find(r => String(r.id) === String(rosterId));
+            if (!target) return alert("Data jadwal tidak ditemukan.");
+
+            document.getElementById("corrRosterId").value = target.id;
+            document.getElementById("corrRosterMeta").innerText = `${target.tanggal} • ${target.waktu} • ${target.jenis_ibadah} (${target.kategori_tugas})`;
+
+            const rawNames = String(target.nama_petugas || "")
+                .split(",")
+                .map(p => p.replace(/\([^)]*\)/g, "").trim())
+                .filter(Boolean);
+
+            const select = document.getElementById("corrPetugasSelect");
+            select.innerHTML = rawNames.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("") +
+                `<option value="__MANUAL__">-- Ketik Nama Manual --</option>`;
+
+            document.getElementById("corrPetugasManual").value = rawNames[0] || "";
+            document.getElementById("corrPengganti").value = "";
+            document.getElementById("corrAlasan").value = "";
+            document.getElementById("corrStatus").value = "Bersedia";
+
+            const modal = document.getElementById("rosterCorrectionModal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function syncCorrPetugasManual() {
+            const val = document.getElementById("corrPetugasSelect").value;
+            const manual = document.getElementById("corrPetugasManual");
+            if (val && val !== "__MANUAL__") {
+                manual.value = val;
+            }
+        }
+
+        function closeRosterCorrectionModal() {
+            const modal = document.getElementById("rosterCorrectionModal");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        async function handleSubmitRosterCorrection(e) {
+            e.preventDefault();
+            const rosterId = document.getElementById("corrRosterId").value;
+            const target = (window.rosterCacheList || []).find(r => String(r.id) === String(rosterId));
+            if (!target) return alert("Data jadwal tidak ditemukan.");
+
+            const petugasNama = document.getElementById("corrPetugasManual").value.trim() || document.getElementById("corrPetugasSelect").value;
+            const status = document.getElementById("corrStatus").value;
+            const pengganti = document.getElementById("corrPengganti").value.trim();
+            const alasan = document.getElementById("corrAlasan").value.trim();
+
+            if (!petugasNama || !alasan) return alert("Nama petugas dan alasan koreksi wajib diisi.");
+
+            const btn = document.getElementById("btnSubmitCorrection");
+            btn.disabled = true;
+            btn.innerText = "Menyimpan...";
+
+            let detail = status;
+            if (pengganti) detail += ` diganti @${pengganti}`;
+            detail += ` - ${alasan} [Koreksi Sekretariat]`;
+
+            const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const nameRegex = new RegExp(escapeRegex(petugasNama) + "\\s*(?:\\([^)]*\\))?", "gi");
+            let namaUpdate = String(target.nama_petugas || "").replace(nameRegex, `${petugasNama} (${detail})`);
+            if (namaUpdate === String(target.nama_petugas || "")) {
+                namaUpdate = namaUpdate ? `${namaUpdate}, ${petugasNama} (${detail})` : `${petugasNama} (${detail})`;
+            }
+
+            const admin = getActiveAdminSession();
+            try {
+                const result = await fetchGasPost({
+                    action: "updateRoster",
+                    roster_id: target.id,
+                    nama_petugas: namaUpdate,
+                    admin_id: admin.id,
+                    admin_nama: admin.nama,
+                    admin_role: admin.role,
+                    post_deadline_override: true,
+                    catatan_log: `Koreksi kehadiran lewat batas waktu (${target.id}) untuk ${petugasNama}: ${detail}`
+                });
+                alert(result.message || "Koreksi kehadiran berhasil disimpan.");
+                closeRosterCorrectionModal();
+                fetchRosterForAdmin();
+            } catch (err) {
+                alert("Gagal menyimpan koreksi: " + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Simpan Koreksi";
+            }
         }
 
         function setDropdownOrManual(selectId, manualId, value) {
