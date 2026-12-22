@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="christmas">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -67,58 +67,34 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
-    <!-- Single Source of Truth Theme Init (Default: Natal, Opsi: Aurora & tema lainnya) -->
+    <!-- Fixed Futuristic Theme Init (Obsidian Aurora) -->
     <script>
-      (function initUnifiedTheme() {
-        const THEME_KEY = "gmit_ui_theme";
-        const DEFAULT_THEME = "christmas";
-
-        function getSavedTheme() {
-          try {
-            return localStorage.getItem(THEME_KEY) || DEFAULT_THEME;
-          } catch (e) {
-            return DEFAULT_THEME;
-          }
+      (function initFuturisticTheme() {
+        const LOCKED_THEME = "aurora";
+        document.documentElement.dataset.theme = LOCKED_THEME;
+        try {
+          localStorage.setItem("gmit_ui_theme", LOCKED_THEME);
+        } catch (e) {}
+try {
+    document.documentElement.dataset.theme = localStorage.getItem("gmit_ui_theme") || "christmas";
+  } catch (e) {
+    document.documentElement.dataset.theme = "christmas";
+  }
+        function applyAuroraShell() {
+          if (!document.body) return;
+          document.body.classList.remove("church-theme-active");
+          document.body.classList.add("modern-theme");
+          document.body.dataset.theme = LOCKED_THEME;
+          document.querySelectorAll(".modern-theme-pill").forEach((btn) => {
+            btn.classList.add("is-active");
+            btn.setAttribute("aria-pressed", "true");
+          });
         }
 
-        function applyThemeState(theme, persist) {
-          const next = String(theme || DEFAULT_THEME).trim().toLowerCase();
-          document.documentElement.dataset.theme = next;
+        window.addEventListener("DOMContentLoaded", applyAuroraShell);
 
-          if (persist) {
-            try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
-          }
-
-          if (document.body) {
-            document.body.dataset.theme = next;
-            document.body.classList.toggle("modern-theme", next === "aurora");
-            document.body.classList.toggle("church-theme-active", next === "modern-church");
-          }
-
-          const selector = document.getElementById("themeSelector");
-          if (selector && selector.value !== next) {
-            selector.value = next;
-          }
-
-          const pill = document.getElementById("auroraStatusPill");
-          if (pill) {
-            const isAurora = next === "aurora";
-            pill.classList.toggle("is-active", isAurora);
-            pill.setAttribute("aria-pressed", isAurora ? "true" : "false");
-            pill.textContent = isAurora ? "Aktif" : "Nonaktif";
-          }
-        }
-
-        // Set langsung di <head> agar tidak ada flash tema
-        applyThemeState(getSavedTheme(), false);
-
-        window.addEventListener("DOMContentLoaded", function () {
-          applyThemeState(getSavedTheme(), false);
-        });
-
-        window.setGmitTheme = function (theme) {
-          applyThemeState(theme, true);
-          window.dispatchEvent(new CustomEvent("gmit:themechange", { detail: { theme: getSavedTheme() } }));
+        window.setGmitTheme = function () {
+          applyAuroraShell();
         };
 
         const origSetTheme = window.setTheme;
@@ -126,8 +102,7 @@
           if (typeof origSetTheme === "function") {
             try { origSetTheme(val); } catch (e) {}
           }
-          applyThemeState(val, true);
-          window.dispatchEvent(new CustomEvent("gmit:themechange", { detail: { theme: getSavedTheme() } }));
+          applyAuroraShell();
         };
       })();
     </script>
@@ -228,8 +203,6 @@
                 </label>
                 <div class="relative">
                     <select id="themeSelector" onchange="setTheme(this.value)" class="w-full appearance-none bg-slate-900 border border-slate-800 text-slate-300 text-sm rounded-xl px-4 py-3 outline-none focus:border-purple-500 hover:border-slate-700 transition duration-300 shadow-sm cursor-pointer">
-                        <option value="christmas">🎄 Natal (Default)</option>
-                        <option value="aurora">✨ Obsidian Aurora (Futuristik)</option>
                         <option value="slate">🌙 Gelap (Dark Mode)</option>
                         <option value="light">☀️ Terang (Light Mode)</option>
                         <option value="emerald">🌿 Zamrud (Emerald)</option>
@@ -237,6 +210,7 @@
                         <option value="sunset">🌅 Senja (Sunset)</option>
                         <option value="ocean">🌊 Biru Laut (Ocean)</option>
                         <option value="easter">🕊️ Paskah (Spesial)</option>
+                        <option value="christmas">🎄 Natal (Spesial)</option>
                         <option value="modern-church">⛪ JPO (Spesial)</option>
                     </select>
                     <!-- Ikon Panah Dropdown -->
@@ -245,14 +219,14 @@
                     </div>
                 </div>
 
-                <!-- Indikator / Tombol Cepat Tema Futuristik -->
+                <!-- Indikator Tema Futuristik Tetap -->
                 <div class="mt-2.5 flex items-center justify-between px-3 py-2 rounded-xl border border-cyan-400/30 bg-slate-950/70 text-[11px]">
                     <span class="font-semibold text-cyan-300 flex items-center gap-1.5">
                         <i class="fa-solid fa-wand-magic-sparkles"></i> Obsidian Aurora
                     </span>
-                    <button id="auroraStatusPill" type="button" onclick="setTheme('aurora')" class="modern-theme-pill px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/20 transition" aria-pressed="false">
-                        Aktifkan
-                    </button>
+                    <span class="modern-theme-pill is-active px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider" aria-pressed="true">
+                        Aktif
+                    </span>
                 </div>
             </div>
             
