@@ -67,99 +67,43 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
-    <!-- Fixed Futuristic Theme Init (Obsidian Aurora) -->
+    <!-- Modern Theme Token Init (Anti-Flicker) -->
     <script>
-      (function initFuturisticTheme() {
-        const LOCKED_THEME = "aurora";
-        document.documentElement.dataset.theme = LOCKED_THEME;
-        try {
-          localStorage.setItem("gmit_ui_theme", LOCKED_THEME);
-        } catch (e) {}
-try {
-    document.documentElement.dataset.theme = localStorage.getItem("gmit_ui_theme") || "christmas";
-  } catch (e) {
-    document.documentElement.dataset.theme = "christmas";
-  }
-        function applyAuroraShell() {
-          if (!document.body) return;
-          document.body.classList.remove("church-theme-active");
-          document.body.classList.add("modern-theme");
-          document.body.dataset.theme = LOCKED_THEME;
+      (function initModernTheme() {
+        const KEY = "gmit_ui_theme";
+        const allowed = ["nordic", "sage", "midnight"];
+        const saved = localStorage.getItem(KEY);
+        const theme = allowed.includes(saved) ? saved : "nordic";
+
+        document.documentElement.dataset.theme = theme;
+
+        function syncThemeButtons(activeTheme) {
           document.querySelectorAll(".modern-theme-pill").forEach((btn) => {
-            btn.classList.add("is-active");
-            btn.setAttribute("aria-pressed", "true");
+            const isMatch = btn.dataset.themeChoice === activeTheme;
+            btn.classList.toggle("is-active", isMatch);
+            btn.setAttribute("aria-pressed", String(isMatch));
           });
         }
 
-        window.addEventListener("DOMContentLoaded", applyAuroraShell);
+        window.addEventListener("DOMContentLoaded", () => {
+          document.body.classList.remove("church-theme-active");
+          document.body.classList.add("modern-theme");
+          syncThemeButtons(document.documentElement.dataset.theme || theme);
+        });
 
-        window.setGmitTheme = function () {
-          applyAuroraShell();
-        };
-
-        const origSetTheme = window.setTheme;
-        window.setTheme = function (val) {
-          if (typeof origSetTheme === "function") {
-            try { origSetTheme(val); } catch (e) {}
-          }
-          applyAuroraShell();
+        window.setGmitTheme = function (nextTheme) {
+          const target = allowed.includes(nextTheme) ? nextTheme : "nordic";
+          document.documentElement.dataset.theme = target;
+          localStorage.setItem(KEY, target);
+          document.body.classList.remove("church-theme-active");
+          document.body.classList.add("modern-theme");
+          syncThemeButtons(target);
         };
       })();
     </script>
 
-    <!-- Garis Berputar (Loading Frame) Sekretariat - Bersih untuk Semua Tema -->
-    <style id="sekretariatOrbitStyle">
-        @keyframes sekretariatBorderSpin {
-            0% { transform: translate(-50%, -50%) rotate(0deg); }
-            100% { transform: translate(-50%, -50%) rotate(360deg); }
-        }
-        #sekretariat-card {
-            overflow: visible !important;
-        }
-        #sekretariat-card .sekretariat-orbit-ring {
-            display: none;
-            position: absolute;
-            inset: -1.5px;
-            border-radius: 0.75rem;
-            overflow: hidden;
-            pointer-events: none;
-            z-index: 0;
-            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-            -webkit-mask-composite: xor;
-            mask-composite: exclude;
-            padding: 2px;
-        }
-        #sekretariat-card.is-duty-active {
-            border-color: transparent !important;
-        }
-        #sekretariat-card.is-duty-active .sekretariat-orbit-ring {
-            display: block;
-        }
-        #sekretariat-card .sekretariat-orbit-ring::before {
-            content: "";
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 260%;
-            height: 260%;
-            background: conic-gradient(
-                from 0deg,
-                transparent 0deg,
-                transparent 215deg,
-                rgba(251, 191, 36, 0.35) 265deg,
-                #f59e0b 315deg,
-                #fef08a 345deg,
-                #fb7185 360deg
-            );
-            animation: sekretariatBorderSpin 2.5s linear infinite;
-        }
-        #sekretariat-card .sekretariat-card-content {
-            position: relative;
-            z-index: 1;
-            border-radius: inherit;
-        }
-    </style>
-
+    <!-- Memanggil file CSS eksternal -->
+    <link rel="stylesheet" href="style.css">
 </head>
 <body id="appBody" class="bg-slate-900 text-slate-100 font-sans antialiased min-h-screen flex flex-col items-center justify-start m-0 p-0 overflow-x-hidden">
 
@@ -219,14 +163,17 @@ try {
                     </div>
                 </div>
 
-                <!-- Indikator Tema Futuristik Tetap -->
-                <div class="mt-2.5 flex items-center justify-between px-3 py-2 rounded-xl border border-cyan-400/30 bg-slate-950/70 text-[11px]">
-                    <span class="font-semibold text-cyan-300 flex items-center gap-1.5">
-                        <i class="fa-solid fa-wand-magic-sparkles"></i> Obsidian Aurora
-                    </span>
-                    <span class="modern-theme-pill is-active px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider" aria-pressed="true">
-                        Aktif
-                    </span>
+                <!-- Switcher 3 Tema Ringan -->
+                <div class="mt-2.5 grid grid-cols-3 gap-1.5" role="group" aria-label="Preset tema modern">
+                    <button type="button" data-theme-choice="nordic" onclick="setGmitTheme('nordic')" class="modern-theme-pill px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition cursor-pointer">
+                        Nordic
+                    </button>
+                    <button type="button" data-theme-choice="sage" onclick="setGmitTheme('sage')" class="modern-theme-pill px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition cursor-pointer">
+                        Sage
+                    </button>
+                    <button type="button" data-theme-choice="midnight" onclick="setGmitTheme('midnight')" class="modern-theme-pill px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition cursor-pointer">
+                        Midnight
+                    </button>
                 </div>
             </div>
             
@@ -459,15 +406,8 @@ try {
 
                 <div id="indexAreaTukar" class="hidden space-y-2.5 bg-slate-950 p-3 rounded-xl border border-slate-800">
                     <div>
-                        <div class="flex items-center justify-between mb-1">
-                            <label class="block text-xs font-bold text-slate-300">Pilih Pengganti (Mention)</label>
-                            <label class="flex items-center gap-1.5 text-[10px] text-purple-300 cursor-pointer select-none">
-                                <input type="checkbox" id="indexToggleAllCategories" onchange="populateIndexPenggantiDropdown()" class="rounded border-slate-600 bg-slate-900 text-purple-500 focus:ring-0">
-                                <span>Semua kategori</span>
-                            </label>
-                        </div>
-                        <select id="indexKonfPengganti" onchange="toggleIndexPenggantiManual()" class="w-full rounded-xl border border-slate-700 px-3 py-2 text-xs focus:border-purple-500 outline-none bg-slate-900 text-white"></select>
-                        <input type="text" id="indexKonfPenggantiManual" placeholder="Ketik nama pengganti..." class="hidden mt-2 w-full rounded-xl border border-slate-700 px-3 py-2 text-xs focus:border-purple-500 outline-none bg-slate-900 text-white">
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Pilih Pengganti (Mention)</label>
+                        <select id="indexKonfPengganti" class="w-full rounded-xl border border-slate-700 px-3 py-2 text-xs focus:border-purple-500 outline-none bg-slate-900 text-white"></select>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-300 mb-1">Keterangan / Alasan *</label>
