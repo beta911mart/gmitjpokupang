@@ -75,7 +75,11 @@
         try {
           localStorage.setItem("gmit_ui_theme", LOCKED_THEME);
         } catch (e) {}
-
+try {
+    document.documentElement.dataset.theme = localStorage.getItem("gmit_ui_theme") || "christmas";
+  } catch (e) {
+    document.documentElement.dataset.theme = "christmas";
+  }
         function applyAuroraShell() {
           if (!document.body) return;
           document.body.classList.remove("church-theme-active");
@@ -101,38 +105,6 @@
           applyAuroraShell();
         };
       })();
-        (function initChristmasDefaultAndTwinkle() {
-  const savedTheme = localStorage.getItem('jpo_theme');
-  if (!savedTheme) {
-    localStorage.setItem('jpo_theme', 'christmas');
-    document.documentElement.setAttribute('data-theme', 'christmas');
-    document.body.classList.add('christmas-theme');
-    document.body.classList.remove('modern-theme');
-  }
-
-  const palette = ['#fbbf24', '#ef4444', '#22c55e', '#38bdf8', '#fde047'];
-  const applyTwinkle = () => {
-    if (document.body.classList.contains('modern-theme')) return;
-    const frames = document.querySelectorAll('.surface-card, .menu-frame, .xmas-menu-frame, main .grid > a, main .grid > button');
-    frames.forEach((el, idx) => {
-      if (el.dataset.xmasTwinkleApplied) return;
-      el.dataset.xmasTwinkleApplied = '1';
-      el.classList.add('xmas-twinkle-active');
-      const dur = (1.6 + Math.random() * 2.4).toFixed(2) + 's';
-      const delay = (-Math.random() * 3.5).toFixed(2) + 's';
-      const shuffled = [...palette].sort(() => Math.random() - 0.5);
-      el.style.setProperty('--xmas-dur', dur);
-      el.style.setProperty('--xmas-delay', delay);
-      el.style.setProperty('--xmas-bulb-1', shuffled[0] || palette[idx % palette.length]);
-      el.style.setProperty('--xmas-bulb-2', shuffled[1] || '#ef4444');
-      el.style.setProperty('--xmas-bulb-3', shuffled[2] || '#22c55e');
-      el.style.setProperty('--xmas-bulb-4', shuffled[3] || '#38bdf8');
-    });
-  };
-
-  applyTwinkle();
-  new MutationObserver(applyTwinkle).observe(document.body, { childList: true, subtree: true });
-})();
     </script>
 
     <!-- Garis Berputar (Loading Frame) Sekretariat - Bersih untuk Semua Tema -->
