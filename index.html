@@ -75,11 +75,7 @@
         try {
           localStorage.setItem("gmit_ui_theme", LOCKED_THEME);
         } catch (e) {}
-try {
-    document.documentElement.dataset.theme = localStorage.getItem("gmit_ui_theme") || "christmas";
-  } catch (e) {
-    document.documentElement.dataset.theme = "christmas";
-  }
+
         function applyAuroraShell() {
           if (!document.body) return;
           document.body.classList.remove("church-theme-active");
