@@ -526,20 +526,7 @@ function setTheme(theme, isInitialLoad = false) {
             }
         `;
     }
-    } else if (theme === 'aurora') {
-        app.className = `${baseAppClass} bg-slate-950 text-cyan-50`;
-        body.className = "bg-[#060b14] text-cyan-50 font-sans antialiased min-h-screen flex flex-col items-center justify-start m-0 p-0 overflow-x-hidden modern-theme";
-        if (bannerContainer) bannerContainer.innerHTML = '';
-        cssRules = `
-            #app { background: radial-gradient(circle at top right, #0c172a, #060b14 70%) !important; }
-            #app .bg-slate-900, #app .bg-slate-800, #app .bg-slate-950, #sidebarMenu {
-                background-color: rgba(13, 25, 45, 0.86) !important;
-                backdrop-filter: blur(10px);
-            }
-            #app .border-slate-700, #app .border-slate-800, #sidebarMenu, #sidebarMenu .border-slate-800 {
-                border-color: rgba(45, 212, 191, 0.28) !important;
-            }
-        `;
+
     if (cssRules !== "") {
         const style = document.createElement("style");
         style.id = "dynamicThemeOverride";
@@ -550,16 +537,7 @@ function setTheme(theme, isInitialLoad = false) {
     const themeDropdown = document.getElementById('themeSelector');
     if (themeDropdown) themeDropdown.value = theme;
 
-localStorage.setItem('gmit_ui_theme', theme);
-document.documentElement.dataset.theme = theme;
-body.dataset.theme = theme;
-const pill = document.getElementById("auroraStatusPill");
-if (pill) {
-    const isAurora = theme === "aurora";
-    pill.classList.toggle("is-active", isAurora);
-    pill.setAttribute("aria-pressed", isAurora ? "true" : "false");
-    pill.textContent = isAurora ? "Aktif" : "Aktifkan";
-}
+    localStorage.setItem('gmit_selected_theme', theme);
     toggleSidebar(false);
     
     if (!isInitialLoad) {
@@ -832,7 +810,7 @@ function switchTab(tab, isBack = false, isReplace = false) {
     
     triggerPageTransition();
 
-const savedTheme = localStorage.getItem('gmit_ui_theme') || 'christmas';
+    const savedTheme = localStorage.getItem('gmit_selected_theme') || 'slate';
     const menuShapeClass = savedTheme === 'easter' ? 'rounded-[50%_50%_50%_50%_/_60%_60%_40%_40%]' : (savedTheme === 'christmas' ? 'rounded-2xl transform rotate-45' : 'rounded-full');
     const innerShapeTransform = savedTheme === 'christmas' ? 'transform -rotate-45' : '';
     
@@ -3178,9 +3156,9 @@ document.addEventListener("DOMContentLoaded", () => {
         window.location.replace('jpoLITE.html');
         return;
     }
-    
-        const savedTheme = localStorage.getItem('gmit_ui_theme') || 'christmas';
-        setTheme(savedTheme, true);
+
+    const savedTheme = localStorage.getItem('gmit_selected_theme') || 'slate';
+    setTheme(savedTheme, true); 
     
     const themeDropdown = document.getElementById('themeSelector');
     if (themeDropdown) themeDropdown.value = savedTheme;
@@ -3194,6 +3172,9 @@ document.addEventListener("DOMContentLoaded", () => {
         toggleLiteMode(true);
     }
 
+    runStartupSequence();
+    checkPushNotification();
+    switchTab('home', true, true);
 
     const floatBackBtn = document.getElementById('floatingBackBtn');
     if (floatBackBtn) {
@@ -3301,7 +3282,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function handleDoubleTap() {
-        const currentTheme = localStorage.getItem('gmit_ui_theme') || 'christmas';        if (currentTheme === 'light') {
+        const currentTheme = localStorage.getItem('gmit_selected_theme') || 'slate';
+        if (currentTheme === 'light') {
             setTheme('slate');
             showToast("Mode Gelap Aktif 🌙");
         } else {
