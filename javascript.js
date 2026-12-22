@@ -3301,8 +3301,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function handleDoubleTap() {
-        const currentTheme = localStorage.getItem('gmit_selected_theme') || 'slate';
-        if (currentTheme === 'light') {
+        const currentTheme = localStorage.getItem('gmit_ui_theme') || 'christmas';        if (currentTheme === 'light') {
             setTheme('slate');
             showToast("Mode Gelap Aktif 🌙");
         } else {
