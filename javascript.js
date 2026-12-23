@@ -801,6 +801,9 @@ function switchTab(tab, isBack = false, isReplace = false) {
             if (typeof checkSekretariatDutyBalloon === 'function') {
                 checkSekretariatDutyBalloon();
             }
+            if (typeof checkBirthdayIndicator === 'function') {
+                checkBirthdayIndicator();
+            }
         }, 300);
     } else if (tab === 'notifikasi') {
         document.getElementById("headerTitle").innerText = "Notifikasi & Kotak Masuk";
@@ -813,6 +816,7 @@ function switchTab(tab, isBack = false, isReplace = false) {
     const savedTheme = localStorage.getItem('gmit_selected_theme') || 'slate';
     const menuShapeClass = savedTheme === 'easter' ? 'rounded-[50%_50%_50%_50%_/_60%_60%_40%_40%]' : (savedTheme === 'christmas' ? 'rounded-2xl transform rotate-45' : 'rounded-full');
     const innerShapeTransform = savedTheme === 'christmas' ? 'transform -rotate-45' : '';
+    const hasBirthdayToday = Boolean(window.hasBirthdayToday);
     
     if (tab === 'home') {
         main.innerHTML = `
@@ -849,8 +853,10 @@ function switchTab(tab, isBack = false, isReplace = false) {
                         <span class="text-[11px] text-slate-300 font-medium group-hover:text-pink-400 transition">Komunitas</span>
                     </div>
                     <div onclick="openBirthdayList()" class="cursor-pointer flex flex-col items-center animate-card-hover group active:scale-95 transition-transform duration-100">
-                        <div class="home-menu-icon relative w-14 h-14 bg-gradient-to-tr from-emerald-400 to-teal-600 ${menuShapeClass} flex items-center justify-center text-xl mb-1 border-2 border-white transition-all duration-500 shadow-[0_0_12px_rgba(52,211,153,0.7)]">
-                            <span class="home-menu-inner ${innerShapeTransform}">🎂</span>
+                        <div class="relative mb-1 ${hasBirthdayToday ? 'birthday-menu-ring ' + menuShapeClass : ''}">
+                            <div class="home-menu-icon relative w-14 h-14 bg-gradient-to-tr from-emerald-400 to-teal-600 ${menuShapeClass} flex items-center justify-center text-xl border-2 ${hasBirthdayToday ? 'border-emerald-200' : 'border-white'} overflow-hidden transition-all duration-500 shadow-[0_0_12px_rgba(52,211,153,0.7)]">
+                                <span class="home-menu-inner ${innerShapeTransform}">🎂</span>
+                            </div>
                         </div>
                         <span class="text-[11px] text-slate-300 font-medium group-hover:text-emerald-400 transition">Ulang Tahun</span>
                     </div>
