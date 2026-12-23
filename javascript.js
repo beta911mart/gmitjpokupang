@@ -4293,12 +4293,25 @@ function applyBirthdayMenuRing(hasBirthday) {
 
     ringEl.classList.remove(
         'birthday-menu-ring',
+        'is-birthday-active',
         'rounded-full',
         'rounded-2xl',
         'transform',
         'rotate-45',
         'rounded-[50%_50%_50%_50%_/_60%_60%_40%_40%]'
     );
+
+    menuShapeClass.split(/\s+/).forEach(cls => cls && ringEl.classList.add(cls));
+
+    if (window.hasBirthdayToday) {
+        ringEl.classList.add('is-birthday-active');
+    }
+
+    if (iconEl) {
+        iconEl.classList.toggle('border-emerald-200', window.hasBirthdayToday);
+        iconEl.classList.toggle('border-white', !window.hasBirthdayToday);
+    }
+}
 
     if (window.hasBirthdayToday) {
         menuShapeClass.split(/\s+/).forEach(cls => cls && ringEl.classList.add(cls));
