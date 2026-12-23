@@ -4298,25 +4298,6 @@ function applyBirthdayMenuRing(hasBirthday) {
     }
 }
 
-    if (iconEl) {
-        iconEl.classList.toggle('border-emerald-200', window.hasBirthdayToday);
-        iconEl.classList.toggle('border-white', !window.hasBirthdayToday);
-    }
-}
-
-    if (window.hasBirthdayToday) {
-        menuShapeClass.split(/\s+/).forEach(cls => cls && ringEl.classList.add(cls));
-        ringEl.classList.add('birthday-menu-ring');
-        if (iconEl) {
-            iconEl.classList.remove('border-white');
-            iconEl.classList.add('border-emerald-200');
-        }
-    } else if (iconEl) {
-        iconEl.classList.remove('border-emerald-200');
-        iconEl.classList.add('border-white');
-    }
-}
-
 async function checkBirthdayIndicator(forceRefresh = false) {
     const now = new Date();
     const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -4347,7 +4328,7 @@ async function checkBirthdayIndicator(forceRefresh = false) {
         const hasToday = list.some(item => {
             if (item.is_birthday_today === true || item.ulang_tahun_hari_ini === true) return true;
             const birthVal = item.tanggal_lahir || item.tgl_lahir || item.birth_date || '';
-            return parseBirthdayMonthDay(birthVal) === todayKey || Boolean(item.nama_lengkap);
+            return parseBirthdayMonthDay(birthVal) === todayKey;
         });
 
         sessionStorage.setItem(cacheKey, hasToday ? '1' : '0');
