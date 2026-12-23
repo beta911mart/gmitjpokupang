@@ -4265,3 +4265,89 @@ async function submitIndexKonfirmasi(e) {
         btn.disabled = false;
     }
 }
+function parseBirthdayMonthDay(value) {
+    if (!value) return null;
+    const raw = String(value).trim();
+
+    const isoMatch = raw.match(/\b\d{4}-(\d{2})-(\d{2})\b/);
+    if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}`;
+
+    const dmyMatch = raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-]\d{4}$/);
+    if (dmyMatch) {
+        return `${String(dmyMatch[2]).padStart(2, '0')}-${String(dmyMatch[1]).padStart(2, '0')}`;
+    }
+    return null;
+}
+
+function applyBirthdayMenuRing(hasBirthday) {
+    window.hasBirthdayToday = Boolean(hasBirthday);
+    const ringEl = document.getElementById('birthday-menu-ring');
+    if (!ringEl) return;
+
+    const iconEl = ringEl.querySelector('.home-menu-icon');
+    const savedTheme = localStorage.getItem('gmit_selected_theme') || 'slate';
+    const menuShapeClass = savedTheme === 'easter'
+        ? 'rounded-[50%_50%_50%_50%_/_60%_60%_40%_40%]'
+        : (savedTheme === 'christmas' ? 'rounded-2xl transform rotate-45' : 'rounded-full');
+
+    ringEl.classList.remove(
+        'birthday-menu-ring',
+        'rounded-full',
+        'rounded-2xl',
+        'transform',
+        'rotate-45',
+        'rounded-[50%_50%_50%_50%_/_60%_60%_40%_40%]'
+    );
+
+    if (window.hasBirthdayToday) {
+        menuShapeClass.split(/\s+/).forEach(cls => cls && ringEl.classList.add(cls));
+        ringEl.classList.add('birthday-menu-ring');
+        if (iconEl) {
+            iconEl.classList.remove('border-white');
+            iconEl.classList.add('border-emerald-200');
+        }
+    } else if (iconEl) {
+        iconEl.classList.remove('border-emerald-200');
+        iconEl.classList.add('border-white');
+    }
+}
+
+async function checkBirthdayIndicator(forceRefresh = false) {
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayKey = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const cacheKey = `gmit_birthday_today_${todayIso}`;
+
+    if (!forceRefresh) {
+        const cached = sessionStorage.getItem(cacheKey);
+        if (cached === '1' || cached === '0') {
+            applyBirthdayMenuRing(cached === '1');
+            return;
+        }
+    }
+
+    try {
+        const localUser = window.currentUser || JSON.parse(localStorage.getItem('user_gereja') || 'null');
+        const localBirth = localUser?.tanggal_lahir || localUser?.tgl_lahir;
+        if (parseBirthdayMonthDay(localBirth) === todayKey) {
+            applyBirthdayMenuRing(true);
+        }
+    } catch (_) {}
+
+    try {
+        const res = await fetch(`${SCRIPT_URL}?action=getBirthdayUsers`);
+        const json = await res.json();
+        const list = Array.isArray(json.birthdays) ? json.birthdays : (json.data || []);
+
+        const hasToday = list.some(item => {
+            if (item.is_birthday_today === true || item.ulang_tahun_hari_ini === true) return true;
+            const birthVal = item.tanggal_lahir || item.tgl_lahir || item.birth_date || '';
+            return parseBirthdayMonthDay(birthVal) === todayKey || Boolean(item.nama_lengkap);
+        });
+
+        sessionStorage.setItem(cacheKey, hasToday ? '1' : '0');
+        applyBirthdayMenuRing(hasToday);
+    } catch (err) {
+        console.log('Gagal mengecek indikator ulang tahun:', err);
+    }
+}
