@@ -4,12 +4,12 @@
   }
 }
 
-.birthday-menu-ring {
+#birthday-menu-ring {
   position: relative;
 }
 
-.birthday-menu-ring::before {
-  content: "";
+.birthday-orbit-ring {
+  display: none;
   position: absolute;
   inset: -4px;
   border-radius: inherit;
@@ -29,6 +29,11 @@
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
+  z-index: 0;
+}
+
+#birthday-menu-ring.is-birthday-active .birthday-orbit-ring {
+  display: block;
 }
 @keyframes slideInFromTop {
     from { transform: translateY(-20px); opacity: 0; }
