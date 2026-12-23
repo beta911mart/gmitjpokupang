@@ -853,8 +853,9 @@ function switchTab(tab, isBack = false, isReplace = false) {
                         <span class="text-[11px] text-slate-300 font-medium group-hover:text-pink-400 transition">Komunitas</span>
                     </div>
                     <div onclick="openBirthdayList()" class="cursor-pointer flex flex-col items-center animate-card-hover group active:scale-95 transition-transform duration-100">
-                        <div class="relative mb-1 ${hasBirthdayToday ? 'birthday-menu-ring ' + menuShapeClass : ''}">
-                            <div class="home-menu-icon relative w-14 h-14 bg-gradient-to-tr from-emerald-400 to-teal-600 ${menuShapeClass} flex items-center justify-center text-xl border-2 ${hasBirthdayToday ? 'border-emerald-200' : 'border-white'} overflow-hidden transition-all duration-500 shadow-[0_0_12px_rgba(52,211,153,0.7)]">
+                        <div id="birthday-menu-ring" class="relative mb-1 ${menuShapeClass} ${hasBirthdayToday ? 'is-birthday-active' : ''}">
+                            <div class="birthday-orbit-ring" aria-hidden="true"></div>
+                            <div class="home-menu-icon relative z-10 w-14 h-14 bg-gradient-to-tr from-emerald-400 to-teal-600 ${menuShapeClass} flex items-center justify-center text-xl border-2 ${hasBirthdayToday ? 'border-emerald-200' : 'border-white'} overflow-hidden transition-all duration-500 shadow-[0_0_12px_rgba(52,211,153,0.7)]">
                                 <span class="home-menu-inner ${innerShapeTransform}">🎂</span>
                             </div>
                         </div>
