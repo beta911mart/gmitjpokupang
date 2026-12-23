@@ -4281,31 +4281,22 @@ function parseBirthdayMonthDay(value) {
 }
 
 function applyBirthdayMenuRing(hasBirthday) {
-    window.hasBirthdayToday = Boolean(hasBirthday);
-    const ringEl = document.getElementById('birthday-menu-ring');
-    if (!ringEl) return;
+    try {
+        window.hasBirthdayToday = Boolean(hasBirthday);
+        const ringEl = document.getElementById('birthday-menu-ring');
+        if (!ringEl) return;
 
-    const iconEl = ringEl.querySelector('.home-menu-icon');
-    const savedTheme = localStorage.getItem('gmit_selected_theme') || 'slate';
-    const menuShapeClass = savedTheme === 'easter'
-        ? 'rounded-[50%_50%_50%_50%_/_60%_60%_40%_40%]'
-        : (savedTheme === 'christmas' ? 'rounded-2xl transform rotate-45' : 'rounded-full');
+        const iconEl = ringEl.querySelector('.home-menu-icon');
+        ringEl.classList.toggle('is-birthday-active', window.hasBirthdayToday);
 
-    ringEl.classList.remove(
-        'birthday-menu-ring',
-        'is-birthday-active',
-        'rounded-full',
-        'rounded-2xl',
-        'transform',
-        'rotate-45',
-        'rounded-[50%_50%_50%_50%_/_60%_60%_40%_40%]'
-    );
-
-    menuShapeClass.split(/\s+/).forEach(cls => cls && ringEl.classList.add(cls));
-
-    if (window.hasBirthdayToday) {
-        ringEl.classList.add('is-birthday-active');
+        if (iconEl) {
+            iconEl.classList.toggle('border-emerald-200', window.hasBirthdayToday);
+            iconEl.classList.toggle('border-white', !window.hasBirthdayToday);
+        }
+    } catch (err) {
+        console.warn('applyBirthdayMenuRing error:', err);
     }
+}
 
     if (iconEl) {
         iconEl.classList.toggle('border-emerald-200', window.hasBirthdayToday);
