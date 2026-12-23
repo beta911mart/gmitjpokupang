@@ -2364,6 +2364,16 @@ function openExtendedProfileForm(isEditing = false, isBack = false) {
                     <label class="block text-xs font-semibold text-slate-400 mb-1">Alamat Domisili</label>
                     <textarea id="extAlamat" rows="2" required class="w-full p-3 bg-slate-900 border border-slate-800 rounded-xl text-sm text-white outline-none">${user.alamat || ''}</textarea>
                 </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">Lingkungan</label>
+                        <input type="text" id="extLingkungan" required value="${user.lingkungan || ''}" placeholder="Contoh: Lingkungan 1" class="w-full p-3 bg-slate-900 border border-slate-800 rounded-xl text-sm text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">Rayon</label>
+                        <input type="text" id="extRayon" required value="${user.rayon || ''}" placeholder="Contoh: Rayon A" class="w-full p-3 bg-slate-900 border border-slate-800 rounded-xl text-sm text-white outline-none">
+                    </div>
+                </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-400 mb-1">Pekerjaan</label>
                     <input type="text" id="extPekerjaan" required value="${user.pekerjaan || ''}" class="w-full p-3 bg-slate-900 border border-slate-800 rounded-xl text-sm text-white outline-none">
