@@ -2399,11 +2399,11 @@ async function handleSaveExtendedProfile(e) {
     if (fotoData && fotoData.startsWith("data:image")) {
         try {
             btn.innerText = "Mengunggah Foto...";
-            const base64Murni = fotoData.split(',')[1]; 
-            const imgbbApiKey = "1a837d888693ad38769e982062e82d88"; 
+            const base64Murni = fotoData.split(',')[1];
+            const imgbbApiKey = "1a837d888693ad38769e982062e82d88";
             const formData = new FormData();
             formData.append("image", base64Murni);
-            
+
             const safeName = window.currentUser.nama_lengkap.replace(/\s+/g, '_');
             formData.append("name", "Profil_" + safeName);
 
@@ -2422,22 +2422,27 @@ async function handleSaveExtendedProfile(e) {
             showToast("Gagal mengunggah foto profil.", "error");
             btn.disabled = false;
             btn.innerText = "Simpan Data";
-            return; 
+            return;
         }
     } else if (fotoData) {
         fotoUrlFinal = fotoData;
     }
 
     btn.innerText = "Menyimpan Profil...";
+    const lingkunganVal = document.getElementById("extLingkungan")?.value.trim() ?? (window.currentUser.lingkungan || "");
+    const rayonVal = document.getElementById("extRayon")?.value.trim() ?? (window.currentUser.rayon || "");
+
     const updatedData = {
         action: "updateExtendedProfile",
         user_id: window.currentUser.id,
         jenis_kelamin: document.getElementById("extGender").value,
-        alamat: document.getElementById("extAlamat").value,
-        pekerjaan: document.getElementById("extPekerjaan").value,
+        alamat: document.getElementById("extAlamat").value.trim(),
+        lingkungan: lingkunganVal,
+        rayon: rayonVal,
+        pekerjaan: document.getElementById("extPekerjaan").value.trim(),
         golongan_darah: "-",
         minat_pelayanan: "Umum",
-        foto_profil: fotoUrlFinal 
+        foto_profil: fotoUrlFinal
     };
 
     try {
@@ -2446,6 +2451,8 @@ async function handleSaveExtendedProfile(e) {
         if (result.status === "success") {
             window.currentUser.jenis_kelamin = updatedData.jenis_kelamin;
             window.currentUser.alamat = updatedData.alamat;
+            window.currentUser.lingkungan = updatedData.lingkungan;
+            window.currentUser.rayon = updatedData.rayon;
             window.currentUser.pekerjaan = updatedData.pekerjaan;
             window.currentUser.foto_profil = updatedData.foto_profil;
             localStorage.setItem("user_gereja", JSON.stringify(window.currentUser));
@@ -2453,11 +2460,13 @@ async function handleSaveExtendedProfile(e) {
             setTimeout(() => switchTab('profil'), 800);
         } else {
             showToast(result.message, "error");
-            btn.disabled = false; btn.innerText = "Simpan Data";
+            btn.disabled = false;
+            btn.innerText = "Simpan Data";
         }
     } catch (err) {
         showToast("Kesalahan koneksi server.", "error");
-        btn.disabled = false; btn.innerText = "Simpan Data";
+        btn.disabled = false;
+        btn.innerText = "Simpan Data";
     }
 }
 
