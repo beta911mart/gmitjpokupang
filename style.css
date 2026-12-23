@@ -1,28 +1,20 @@
-@keyframes birthday-orbit-spin {
-  to {
-    transform: rotate(360deg);
-  }
+@keyframes birthdayOrbitSpin {
+  0% { transform: translate(-50%, -50%) rotate(0deg); }
+  100% { transform: translate(-50%, -50%) rotate(360deg); }
 }
 
 #birthday-menu-ring {
   position: relative;
+  overflow: visible;
 }
 
-.birthday-orbit-ring {
+#birthday-menu-ring .birthday-orbit-ring {
   display: none;
   position: absolute;
   inset: -4px;
   border-radius: inherit;
   padding: 2.5px;
-  background: conic-gradient(
-    from 0deg,
-    #34d399,
-    #fef08a,
-    #2dd4bf,
-    transparent 65%,
-    #34d399
-  );
-  animation: birthday-orbit-spin 1.8s linear infinite;
+  overflow: hidden;
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
     linear-gradient(#fff 0 0);
@@ -35,6 +27,26 @@
 #birthday-menu-ring.is-birthday-active .birthday-orbit-ring {
   display: block;
 }
+
+#birthday-menu-ring .birthday-orbit-ring::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 260%;
+  height: 260%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 180deg,
+    rgba(52, 211, 153, 0.45) 235deg,
+    #34d399 290deg,
+    #fef08a 330deg,
+    #2dd4bf 360deg
+  );
+  animation: birthdayOrbitSpin 1.8s linear infinite;
+}
+
 @keyframes slideInFromTop {
     from { transform: translateY(-20px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
@@ -53,7 +65,6 @@
     20% { transform: rotateY(360deg); }
     100% { transform: rotateY(360deg); }
 }
-/* Hanya aktifkan background SVG jika body memiliki kelas khusus atau secara default diatur via JS */
 body.church-theme-active:not(.modern-theme) {
     background-image: url('background.svg') !important;
     background-size: cover !important;
@@ -76,36 +87,32 @@ body.church-theme-active:not(.modern-theme) {
     touch-action: none;
     user-select: none;
 }
-/* --- Mode Lansia (Teks Besar Tanpa Scale) --- */
 .senior-mode p, 
 .senior-mode span, 
 .senior-mode button, 
 .senior-mode a, 
 .senior-mode label {
-    font-size: 1.1rem !important; /* Setara ~17.6px */
+    font-size: 1.1rem !important;
     line-height: 1.6 !important;
 }
 
 .senior-mode h3, 
 .senior-mode h4, 
 .senior-mode h5 {
-    font-size: 1.35rem !important; /* Setara ~21.6px */
+    font-size: 1.35rem !important;
     line-height: 1.4 !important;
 }
 
-/* Penyesuaian khusus agar ikon tetap proporsional */
 .senior-mode i {
     font-size: 1.15rem !important;
 }
 
-/* Memastikan teks yang berada di dalam badge/label sangat kecil tetap terbaca */
 .senior-mode .text-\[9px\], 
 .senior-mode .text-\[10px\], 
 .senior-mode .text-\[11px\] {
-    font-size: 0.95rem !important; /* Setara ~15px */
+    font-size: 0.95rem !important;
 }
 
-/* --- Modern Theme Tokens & Surfaces --- */
 :root,
 [data-theme="nordic"] {
     --bg-app: #f7f6f2;
@@ -165,9 +172,6 @@ body.modern-theme .surface-card:hover {
     border-color: var(--accent) !important;
 }
 
-/* ==========================================================================
-   FUTURISTIC FIXED THEME: OBSIDIAN AURORA
-   ========================================================================== */
 :root {
     --aurora-bg-deep: #050811;
     --aurora-bg-elevated: #0c1324;
