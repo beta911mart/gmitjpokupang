@@ -654,14 +654,28 @@ function goToRegisterTabFromLogin() {
 /**
  * Menangani proses permohonan pendaftaran profil pengguna baru menggunakan permintaan API ke server.
  */
+let isRegisterSubmitting = false;
+
 async function handleRegisterForAction(e) {
     e.preventDefault();
-    const btn = document.getElementById("btnRegSubmit");
+    const form = e.currentTarget;
+    const btn = document.getElementById("btnRegSubmit") || form?.querySelector('button[type="submit"]');
     const nama = document.getElementById("regNama").value.trim();
     const wa = document.getElementById("regWa").value.trim();
 
-    btn.disabled = true;
-    btn.innerHTML = "Membuat Akun...";
+    if (isRegisterSubmitting || (btn && btn.disabled)) return;
+
+    const originalHtml = btn ? (btn.dataset.originalHtml || btn.innerHTML) : "Daftar Akun Baru";
+    if (btn && !btn.dataset.originalHtml) btn.dataset.originalHtml = originalHtml;
+
+    isRegisterSubmitting = true;
+    if (btn) {
+        btn.disabled = true;
+        btn.classList.add("opacity-60", "cursor-not-allowed");
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Membuat Akun...`;
+    }
+
+    let keepDisabledForModal = false;
 
     try {
         const response = await fetch(SCRIPT_URL, {
@@ -673,8 +687,9 @@ async function handleRegisterForAction(e) {
         const result = await response.json();
 
         if (result.status === "success") {
+            keepDisabledForModal = true;
             const u = result.user;
-            Swal.fire({
+            await Swal.fire({
                 icon: 'success',
                 title: 'Pendaftaran Berhasil! 🎉',
                 html: `
@@ -697,22 +712,23 @@ async function handleRegisterForAction(e) {
                         showToast("Akun berhasil disalin!");
                     });
                 }
+                if (form) form.reset();
                 toggleAuthTab('login');
             });
-            btn.disabled = false;
-            btn.innerHTML = "Daftar Akun Baru";
         } else {
             showToast(result.message, "error");
-            btn.disabled = false;
-            btn.innerHTML = "Daftar Akun Baru";
         }
     } catch (err) {
         showToast("Kesalahan koneksi.", "error");
-        btn.disabled = false;
-        btn.innerHTML = "Daftar Akun Baru";
+    } finally {
+        isRegisterSubmitting = false;
+        if (btn) {
+            btn.disabled = false;
+            btn.classList.remove("opacity-60", "cursor-not-allowed");
+            btn.innerHTML = keepDisabledForModal ? originalHtml : originalHtml;
+        }
     }
 }
-
 /**
  * Mengganti tampilan tab pada antarmuka halaman autentikasi antara mode masuk (login) dan pendaftaran.
  */
