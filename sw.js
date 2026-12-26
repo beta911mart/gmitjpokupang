@@ -1,5 +1,5 @@
 // Naikkan versi cache agar perangkat memperbarui aset terbaru
-const CACHE_NAME = 'jpo-pwa-v4';
+const CACHE_NAME = 'jpo-pwa-v4.1';
 
 const ASSETS_TO_CACHE = [
     './',
